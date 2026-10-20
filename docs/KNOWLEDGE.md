@@ -1,0 +1,35 @@
+# Knowledge Base
+
+Facts we've confirmed about the competition, data and metric. Add a date and source to each entry. If something here turns out wrong, edit it rather than leaving it in place.
+
+## Competition
+- **Task:** predict P(liquidity stress in the 30 days after the observation date) from 6 months of mobile-money history.
+- **Metric:** weighted multi-metric, **60% Log Loss + 40% ROC-AUC**. The exact combination formula isn't published (logloss is lower-is-better and AUC higher-is-better, so Zindi probably transforms one of them). → OPEN QUESTION, see below.
+- **Implication:** calibration matters more than ranking. Submit raw probabilities with no thresholding or rounding (this is a rule), and never clip probabilities to 0 or 1.
+- **Submission:** `ID,Target`, 30,000 rows. Limits are 10/day and 200 total. **We must pick 2 final submissions** (otherwise the best 2 on the public LB are used).
+- **LB split:** the overview says public 30%, the rules say 20%. Either way the public LB is small (~6–9k rows), so trust CV over LB.
+- **Rules:** open-source only, **no AutoML**, only the provided data, pretrained models OK if they're open, fixed seeds required. The top 10 must submit reproducible code within 48h. Data leaks or exploits can lead to disqualification.
+- **Team:** max 4. No new members in the final 5 days. Don't share code outside the team.
+
+## Data (verified 2026-10-20)
+- `Train.csv` 40,000 × 184, `Test.csv` 30,000 × 183. Target `liquidity_stress_next_30d`.
+- **Positive rate 15.0%.** The constant-0.15 prediction has logloss ≈ 0.4227 (reference floor).
+- **No missing values** and no ID overlap between train and test. No exact duplicate feature rows in train.
+- Columns:
+  - Profile: `arpu, age, gender, region (7), smartphone, segment (HVC/MVC/LVC), earning_pattern (Irregular/Monthly/Weekly)`
+  - `x_90_d_activity_rate`
+  - 7 transaction types × 6 months × 4 stats: `m{1..6}_{type}_{volume|total_value|highest_amount|<unique counterparties>}`. **m1 = most recent.**
+    - Types: `paybill, merchantpay, transfer_from_bank, mm_send, received, deposit, withdraw`
+    - Counterparty column names: `companies, merchants, banks, recipients, senders, agents, agents`
+  - `m{1..6}_daily_avg_bal`
+- Single-variable target rate: segment HVC 0.19 / LVC 0.17 / MVC 0.13. Gender, smartphone, earning_pattern and region are all ≈ flat (0.13–0.155).
+- The full dictionary is in `data/data_dictionary.csv` (download it from Zindi, see README).
+
+## Open questions
+- [ ] Exact metric formula. Probe with the LB (e.g. submit constant 0.15 and compare the score to the known logloss 0.4227 / AUC 0.5).
+- [ ] Is the same customer present in several rows (different snapshot dates)? Test: does row A's m2..m6 equal row B's m1..m5? If yes, CV needs GroupKFold.
+- [ ] Is the train/test split random or time-based? Run adversarial validation.
+- [ ] Which of 20% / 30% is the real public LB share?
+
+## Learnings (from experiments)
+- 2026-10-20: LightGBM + basic trend/flow features gives OOF logloss 0.2474 and AUC 0.9086. The signal is strong.
