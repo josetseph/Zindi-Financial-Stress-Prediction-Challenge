@@ -5,6 +5,7 @@ Append-only and newest first. Every code change, decision or experiment gets an 
 ## Experiment log
 | Date | Who | Run name | Change vs parent | CV logloss | CV AUC | Public LB | Keep? |
 |---|---|---|---|---|---|---|---|
+| 2026-10-20 | josetseph | sample_submission | constant 0.5 (metric probe) | 0.69315 | 0.5 | 0.101028053 | probe |
 | 2026-10-20 | josetseph | baseline_lgb | LGBM, raw + trend/flow feats (275), 5-fold strat, seed 42 | 0.24738 | 0.90863 | – | ✅ parent |
 
 ## Decisions
