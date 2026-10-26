@@ -16,21 +16,29 @@ data/Train.csv  data/Test.csv  data/SampleSubmission.csv  data/data_dictionary.c
 Requires [uv](https://docs.astral.sh/uv/) (`brew install uv` or `pip install uv`).
 ```bash
 uv sync
-uv run python src/train.py <run_name>   # prints OOF scores, writes submissions/<run_name>.csv + _oof.npy
+uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF logloss/AUC/score, writes submissions/<run_name>.csv + _oof.npy
 ```
 
 ## Team
 | Who | Owns |
 |---|---|
-| Alice | Stage 1: validation & metric ([brief](docs/tasks/stage1_alice.md)), then calibration/ensembling |
-| Joseph | Stage 2–3 features: flows, balance |
-| Germain | Stage 3 features: trends, ratios, selection |
-| Liza | Stage 4 models: CatBoost/XGB/NN + tuning |
+| Joseph | Stages 2–3: EDA & features. Reviews every stage |
+| Alice | Stage 1 ✅ ([brief](docs/tasks/stage1_alice.md)). Next: TBD |
+| Liza | Stages 4–5: models & calibration ([brief](docs/tasks/stage4_5_liza.md)) |
+| Germain | Stages 6–7: ensembling, final selection, reproducible pipeline |
 
 ## Docs (keep these updated)
 - `docs/PLAN.md`: stages and the experiment checklist
 - `docs/DECISIONS.md`: change log + experiment table (log every run, including failures)
+- `docs/adr/`: one file per decision (ADRs)
+- `docs/tasks/`: per-person stage briefs
 - `docs/KNOWLEDGE.md`: verified facts about the competition, data and metric, plus open questions
+
+## Code layout
+- `src/features.py`: `build(df)` → feature frame (shared by all models)
+- `src/cv.py`: `load()`, `score()`, `run_cv(fit_predict, run, ...)`. **Every model script uses `run_cv`** so OOFs share folds and can be blended
+- `src/train.py`: LightGBM baseline (template for new model scripts)
+- `src/stage1_checks.py`: repeat-customer + adversarial checks
 
 ## Workflow
 Branch per experiment, one change against a named parent run, log it in DECISIONS.md, merge only if CV improves.

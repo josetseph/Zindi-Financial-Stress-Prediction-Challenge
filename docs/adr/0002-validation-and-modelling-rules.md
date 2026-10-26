@@ -1,18 +1,23 @@
 # ADR-0002: Validation & modelling rules
 
-- **Status:** Accepted (CV scheme to be revisited in Stage 1, steps 1.3–1.5)
-- **Date:** 2026-10-20
-- **Author:** josetseph
+- **Status:** Accepted (final, Stage 1 closed 2026-10-26)
+- **Date:** 2026-10-20, finalised 2026-10-26
+- **Authors:** josetseph, Alice
 
 ## Context
-The positive rate is 15%. We don't yet know whether the same customer appears in several rows. 60% of the score is logloss, which rewards honest (calibrated) probabilities. Stage 1 blocks all tuning, because everyone relies on its CV scheme and score function.
+The positive rate is 15%. 60% of the score is logloss, which rewards honest (calibrated) probabilities. Stage 1 checked whether a plain stratified K-fold is honest for this data (`src/stage1_checks.py`):
+- **Repeat customers: none found.** 0 exact shifted-month matches (row B's m2..m6 = row A's m1..m5) across train + test, and 0 duplicate rows. A fuzzy nearest-neighbour check found shifted matches no closer than an unshifted control (median distance 27.9 vs 27.9, 0% near-matches). So there's no need for GroupKFold.
+- **Train/test split: random.** Adversarial validation AUC is 0.501, with no drifting features.
+- **Seed noise** (baseline_lgb, 5-fold, seeds 42/43/44): score 0.71399 / 0.71500 / 0.71471. Mean 0.71457, std 0.0005, range 0.001.
+- **10-fold** (seed 42): score 0.71645, +0.0025 over 5-fold, because each fold's model trains on more data. That reflects the scheme, not the model, so 5-fold and 10-fold numbers are **not comparable**.
 
 ## Decision
-- **CV:** `StratifiedKFold(5, shuffle=True, random_state=42)`, evaluated on OOF logloss first and AUC second.
-- **No class weighting or resampling:** use raw model probabilities. Fix calibration after training (Stage 5) if needed.
-- **Stage 1 owner:** Alice owns validation and the metric. Brief: [`docs/tasks/stage1_alice.md`](../tasks/stage1_alice.md).
+- **CV:** `StratifiedKFold(5, shuffle=True, random_state=42)` via `src/cv.py` (`run_cv`). Every model script uses it, so all OOF files share the same folds and can be blended.
+- **Compare on `score`** (the LB formula), with logloss and AUC as supporting numbers.
+- **Acceptance rule:** a change is a candidate if it beats its parent by **> 0.001 score on seed 42**. For gains under 0.003, confirm on the **mean of seeds 42/43/44** (`--seed`) before merging.
+- **Final models** may be retrained with 10 folds or on full data. Compare them only against other 10-fold runs.
+- **No class weighting or resampling:** use raw probabilities and calibrate afterwards (Stage 5).
 
 ## Consequences
-- If customers repeat across rows, this CV is optimistic. Replace it with `StratifiedGroupKFold` and update this ADR.
-- Step 1.5 decides between 5-fold, 10-fold and repeated K-fold.
-- The others can explore Stages 2–3, but nobody tunes or compares models seriously until 1.3–1.5 are settled.
+- Screening costs one ~1–2 min run per idea. Only promising ideas pay for 3 seeds.
+- CV↔LB: the baseline is 0.714 on CV and 0.720 on the LB. Keep logging both, and re-check agreement after every ~5 submissions.

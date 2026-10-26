@@ -54,8 +54,8 @@ The score is "60% logloss + 40% AUC", but the exact formula isn't published (log
 
 ## Done when
 - [x] `score()` matches the LB within rounding (0.720331 vs LB 0.720330529)
-- [ ] CV scheme decided and `train.py` updated on `main`
-- [ ] KNOWLEDGE.md open questions for metric / repeat customers / split answered
-- [ ] Every run and submission logged in DECISIONS.md
+- [x] CV scheme decided (ADR-0002); shared harness in `src/cv.py`
+- [x] KNOWLEDGE.md open questions for metric / repeat customers / split answered
+- [x] Every run and submission logged in DECISIONS.md
 
-Then move on to Stages 5–6 (calibration, ensembling).
+**Stage 1 closed 2026-10-26** (1.3–1.5 finished by Joseph, see ADR-0002).

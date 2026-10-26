@@ -15,6 +15,9 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 - **Team:** max 4. No new members in the final 5 days. Don't share code outside the team.
 - **Our Zindi team: JIGL** (leader josetseph; members lnaikins, germainemil, lisrice98). Formed 2026-10-20. GitHub repo invites sent; not all accepted yet.
 
+## Validation (ADR-0002)
+- 5-fold stratified, seed 42, via `src/cv.py`. Compare runs on `score`. Baseline reference: **0.71399** (seed 42).
+
 ## Data (verified 2026-10-20)
 - `Train.csv` 40,000 × 184, `Test.csv` 30,000 × 183. Target `liquidity_stress_next_30d`.
 - **Positive rate 15.0%.** The constant-0.15 prediction has logloss ≈ 0.4227 (reference floor).
@@ -38,10 +41,11 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 
 ## Open questions
 - [x] Exact metric formula → `0.6 + 0.4·AUC − 1.0084·LogLoss`, higher is better (see Competition above).
-- [~] Is the same customer present in several rows? **Preliminary (Joseph, 2026-10-26, `src/stage1_checks.py`):** 0 exact shifted-month matches across train+test, and 0 duplicate rows. Alice to confirm with a fuzzy match (in case noise was added) before closing.
-- [~] Is the train/test split random or time-based? **Preliminary:** adversarial AUC **0.501**, so train and test look identically distributed (random split). Alice to confirm and close.
+- [x] Same customer in several rows? **No.** 0 exact shifted-month matches, 0 duplicate rows, and the fuzzy NN check matches the control (`src/stage1_checks.py`, ADR-0002).
+- [x] Train/test split random? **Yes.** Adversarial AUC 0.501.
 - [ ] Which of 20% / 30% is the real public LB share?
 
 ## Learnings (from experiments)
+- 2026-10-26: **Noise floor.** Seed-to-seed std of the 5-fold score is 0.0005 (range 0.001). Treat gains < 0.001 as noise and confirm < 0.003 on 3 seeds. 10-fold scores ~0.0025 higher than 5-fold, so never compare across schemes.
 - 2026-10-26: **CV and LB agree.** baseline_lgb CV: ll 0.2474 / AUC 0.9086 / score 0.7139. Public LB: ll 0.2428 / AUC 0.9128 / score 0.7203. The LB is ~0.006 higher (an easier public slice), but close enough to trust CV.
 - 2026-10-20: LightGBM + basic trend/flow features gives OOF logloss 0.2474 and AUC 0.9086. The signal is strong.
