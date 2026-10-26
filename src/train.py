@@ -9,6 +9,12 @@ from features import build
 
 SEED = 42
 TARGET = "liquidity_stress_next_30d"
+
+def score(logloss, auc):
+    """Zindi's leaderboard score, worked out from our 4 uploads (Stage 1.2). Higher is better."""
+
+    return 0.6 + 0.4 * auc - 1.0084 * logloss 
+
 run = sys.argv[1] if len(sys.argv) > 1 else "baseline"
 
 tr = pd.read_csv("data/Train.csv")
@@ -29,6 +35,7 @@ for k, (a, b) in enumerate(StratifiedKFold(5, shuffle=True, random_state=SEED).s
     print(f"fold {k}: iters={m.best_iteration_} auc={roc_auc_score(y[b], oof[b]):.5f} ll={log_loss(y[b], oof[b]):.5f}")
 
 ll, auc = log_loss(y, oof), roc_auc_score(y, oof)
-print(f"OOF {run}: logloss={ll:.5f} auc={auc:.5f} n_feats={X.shape[1]}")
+print(f"OOF {run}: logloss={ll:.5f} auc={auc:.5f} score={score(ll, auc):.5f} n_feats={X.shape[1]}")
 pd.DataFrame({"ID": te.ID, "Target": pred}).to_csv(f"submissions/{run}.csv", index=False)
 np.save(f"submissions/{run}_oof.npy", oof)
+

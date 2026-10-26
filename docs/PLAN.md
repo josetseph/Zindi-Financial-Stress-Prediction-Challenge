@@ -4,13 +4,13 @@
 
 ## Stage 0: Setup & baseline ✅
 - [x] Repo skeleton, uv env, baseline LGBM (OOF ll 0.2474 / AUC 0.9086)
-- [ ] First LB submission of `baseline_lgb` → record the CV vs LB gap
+- [x] First LB submission of `baseline_lgb` → record the CV vs LB gap (CV score 0.7139, LB 0.7203)
 - [ ] Teammates: clone, `uv sync`, put the data in `data/`, reproduce the baseline number exactly
 
 ## Stage 1: Validation & metric — owner: Alice
 Do this before anyone tunes anything. The rest of the team relies on its CV scheme and score function. Full brief: [`docs/tasks/stage1_alice.md`](tasks/stage1_alice.md).
-- [ ] 1.1 Reproduce the baseline (OOF ll 0.24738 / AUC 0.90863)
-- [ ] 1.2 Metric probe: deduce the LB score formula → `score()` helper
+- [x] 1.1 Reproduce the baseline (OOF ll 0.24738 / AUC 0.90863). Alice: 0.24743 / 0.90861, see ADR-0001
+- [x] 1.2 Metric probe: deduce the LB score formula → `score()` helper. `0.6 + 0.4·AUC − 1.0084·LogLoss`, higher is better, see ADR-0003
 - [ ] 1.3 Repeat-customer check → GroupKFold if groups exist
 - [ ] 1.4 Adversarial validation (train vs test)
 - [ ] 1.5 CV scheme choice (5 vs 10 folds, repeated K-fold)

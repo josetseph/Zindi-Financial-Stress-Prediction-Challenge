@@ -4,7 +4,10 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 
 ## Competition
 - **Task:** predict P(liquidity stress in the 30 days after the observation date) from 6 months of mobile-money history.
-- **Metric:** weighted multi-metric, **60% Log Loss + 40% ROC-AUC**. The exact combination formula isn't published (logloss is lower-is-better and AUC higher-is-better, so Zindi probably transforms one of them). → OPEN QUESTION, see below.
+- **Metric (verified 2026-10-26, Alice, from 4 LB submissions):** `score = 0.6 + 0.4·AUC − 1.0084·LogLoss`. **Higher is better** (LB rank 1 ≈ 0.742). It reproduces our baseline's LB score to 6 decimals. Implemented as `score()` in `src/train.py`, which prints it after every run. Details: [ADR-0003](adr/0003-metric-probe-constant-submissions.md).
+  - The leaderboard shows the LogLoss and ROC AUC behind each score: expand the team's row.
+  - **Weights in practice:** −0.01 logloss ≈ +0.010 score, while +0.01 AUC ≈ +0.004 score. Logloss matters ~2.5× more per unit.
+- **Public LB positive rate ≈ 15.0%** (backed out from the constant 0.15 and 0.10 submissions), the same as train.
 - **Implication:** calibration matters more than ranking. Submit raw probabilities with no thresholding or rounding (this is a rule), and never clip probabilities to 0 or 1.
 - **Submission:** `ID,Target`, 30,000 rows. Limits are 10/day and 200 total. **We must pick 2 final submissions** (otherwise the best 2 on the public LB are used).
 - **LB split:** the overview says public 30%, the rules say 20%. Either way the public LB is small (~6–9k rows), so trust CV over LB.
@@ -26,10 +29,11 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 - The full dictionary is in `data/data_dictionary.csv` (download it from Zindi, see README).
 
 ## Open questions
-- [ ] Exact metric formula. Probe with the LB (e.g. submit constant 0.15 and compare the score to the known logloss 0.4227 / AUC 0.5).
+- [x] Exact metric formula → `0.6 + 0.4·AUC − 1.0084·LogLoss`, higher is better (see Competition above).
 - [ ] Is the same customer present in several rows (different snapshot dates)? Test: does row A's m2..m6 equal row B's m1..m5? If yes, CV needs GroupKFold.
 - [ ] Is the train/test split random or time-based? Run adversarial validation.
 - [ ] Which of 20% / 30% is the real public LB share?
 
 ## Learnings (from experiments)
+- 2026-10-26: **CV and LB agree.** baseline_lgb CV: ll 0.2474 / AUC 0.9086 / score 0.7139. Public LB: ll 0.2428 / AUC 0.9128 / score 0.7203. The LB is ~0.006 higher (an easier public slice), but close enough to trust CV.
 - 2026-10-20: LightGBM + basic trend/flow features gives OOF logloss 0.2474 and AUC 0.9086. The signal is strong.
