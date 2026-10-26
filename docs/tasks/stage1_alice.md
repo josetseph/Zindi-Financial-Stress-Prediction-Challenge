@@ -53,7 +53,7 @@ The score is "60% logloss + 40% AUC", but the exact formula isn't published (log
 - After ~5 submissions, check whether CV and LB move together. If they don't, flag it to the team. It usually means the CV scheme is wrong or the public LB is too small to be reliable.
 
 ## Done when
-- [ ] `score()` matches the LB within rounding
+- [x] `score()` matches the LB within rounding (0.720331 vs LB 0.720330529)
 - [ ] CV scheme decided and `train.py` updated on `main`
 - [ ] KNOWLEDGE.md open questions for metric / repeat customers / split answered
 - [ ] Every run and submission logged in DECISIONS.md
