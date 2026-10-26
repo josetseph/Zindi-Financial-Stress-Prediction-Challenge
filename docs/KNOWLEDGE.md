@@ -34,12 +34,12 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 |---|---|---|---|---|
 | 2026-10-20 | SampleSubmission (all 0.5) | 0.693147 (ln 2, independent of labels) | 0.5 | **0.101028053** (rank 87) |
 
-- The obvious formulas **don't fit**: `0.6*(1-ll)+0.4*auc` = 0.384 and `0.6*ll+0.4*(1-auc)` = 0.616. Zindi must normalise or transform at least one metric. We also don't yet know whether the LB is higher-is-better.
+- Solved: see the Metric line above and ADR-0003. Joseph independently refit A, B, C and p on 2026-10-26: max residual 1e-9.
 
 ## Open questions
 - [x] Exact metric formula → `0.6 + 0.4·AUC − 1.0084·LogLoss`, higher is better (see Competition above).
-- [ ] Is the same customer present in several rows (different snapshot dates)? Test: does row A's m2..m6 equal row B's m1..m5? If yes, CV needs GroupKFold.
-- [ ] Is the train/test split random or time-based? Run adversarial validation.
+- [~] Is the same customer present in several rows? **Preliminary (Joseph, 2026-10-26, `src/stage1_checks.py`):** 0 exact shifted-month matches across train+test, and 0 duplicate rows. Alice to confirm with a fuzzy match (in case noise was added) before closing.
+- [~] Is the train/test split random or time-based? **Preliminary:** adversarial AUC **0.501**, so train and test look identically distributed (random split). Alice to confirm and close.
 - [ ] Which of 20% / 30% is the real public LB share?
 
 ## Learnings (from experiments)
