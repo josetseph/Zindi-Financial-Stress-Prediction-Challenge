@@ -23,7 +23,7 @@ uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF log
 | Who | Owns |
 |---|---|
 | Joseph | Stages 2–3: EDA & features. Reviews every stage |
-| Alice | Stage 1 ✅ ([brief](docs/tasks/stage1_alice.md)). Next: TBD |
+| Alice | Stage 1 ✅ done ([brief](docs/tasks/stage1_alice.md)) |
 | Liza | Stages 4–5: models & calibration ([brief](docs/tasks/stage4_5_liza.md)) |
 | Germain | Stages 6–7: ensembling, final selection, reproducible pipeline |
 

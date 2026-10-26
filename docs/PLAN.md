@@ -66,6 +66,6 @@ Joseph reviews every stage before it merges. Rule: nothing merges into `main` wi
 | Person | Owns | Brief |
 |---|---|---|
 | Joseph | Stages 2–3: EDA & features (+ reviews every stage) | – |
-| Alice | Stage 1 ✅. Next: TBD (proposed: Stage 3 features with Joseph) | [stage1](tasks/stage1_alice.md) |
+| Alice | Stage 1 ✅ (done) | [stage1](tasks/stage1_alice.md) |
 | Liza | Stages 4–5: models & calibration | [stage4_5](tasks/stage4_5_liza.md) |
 | Germain | Stages 6–7: ensembling, final selection, reproducible pipeline | – |
