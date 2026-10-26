@@ -11,9 +11,9 @@
    git clone https://github.com/josetseph/Zindi-Financial-Stress-Prediction-Challenge.git
    cd Zindi-Financial-Stress-Prediction-Challenge
    uv sync                                   # Python 3.12 + lightgbm, xgboost, catboost, optuna, sklearn
-   uv run python src/train.py baseline_lgb   # expect: logloss≈0.2474 auc≈0.9086 score≈0.7140
+   uv run python src/train.py feat_v1        # expect: logloss≈0.2351 auc≈0.9175 score≈0.72995
    ```
-3. Your machine may differ from Joseph's 0.71399 in the 5th decimal (ADR-0001). **Compare against your own baseline number.**
+3. Your machine may differ from Joseph's 0.72995 in the 5th decimal (ADR-0001). **Compare against your own `feat_v1` number.** Features are now v1 ([ADR-0004](../adr/0004-feature-set-v1.md)), and `feat_v1` (LightGBM) is your parent run.
 4. Read first:
    - [ADR-0002](../adr/0002-validation-and-modelling-rules.md): CV and acceptance rules
    - [ADR-0003](../adr/0003-metric-probe-constant-submissions.md): the metric
@@ -35,7 +35,7 @@ def fit_predict(Xa, ya, Xb, yb, Xt, seed):
     m = ...fit on (Xa, ya), early-stop on (Xb, yb) if supported...
     return m.predict_proba(Xb)[:, 1], m.predict_proba(Xt)[:, 1]
 ```
-`X` from `load()` is a pandas frame: 275 numeric columns plus 5 `category` columns (`gender, region, smartphone, segment, earning_pattern`). Per library:
+`X` from `load()` is a pandas frame: 162 numeric columns plus 5 `category` columns (`gender, region, smartphone, segment, earning_pattern`). Per library:
 - **XGBoost:** `XGBClassifier(tree_method="hist", enable_categorical=True, early_stopping_rounds=200, eval_metric="logloss", random_state=seed)`
 - **CatBoost:** `cat_features=[the 5 names]`. Convert those columns with `.astype(str)` first. Use `eval_set=(Xb, yb)`, `early_stopping_rounds=200`, `random_seed=seed`, `verbose=0`.
 - **Linear / NN:** one-hot the 5 categoricals, `np.log1p` the raw money/volume columns (≥ 0). The engineered `*_slope` and `*_net_flow` columns can be negative, so use a signed log `sign(x)·log1p(|x|)` or `QuantileTransformer` on everything, then `StandardScaler`. Fit transforms on `Xa` only.
@@ -43,11 +43,11 @@ def fit_predict(Xa, ya, Xb, yb, Xt, seed):
 ## Stage 4: Models
 | # | Experiment | Parent | Notes |
 |---|---|---|---|
-| 4.1 | XGBoost, sensible defaults | baseline_lgb | lr 0.02, depth 6, subsample 0.8, colsample 0.5 |
-| 4.2 | CatBoost, defaults + native categoricals | baseline_lgb | Often the best-calibrated GBM out of the box |
+| 4.1 | XGBoost, sensible defaults | feat_v1 | lr 0.02, depth 6, subsample 0.8, colsample 0.5 |
+| 4.2 | CatBoost, defaults + native categoricals | feat_v1 | Often the best-calibrated GBM out of the box |
 | 4.3 | Logistic regression on log/standardised features | – | Weak alone but diverse, and good for blending |
 | 4.4 | MLP (sklearn `MLPClassifier`, or a small PyTorch MLP) on quantile-transformed features | – | Diversity for Stage 6. Seed-average it, since NNs are noisy |
-| 4.5 | LightGBM tuning with Optuna | baseline_lgb | Tune `num_leaves, min_child_samples, learning_rate, colsample_bytree, subsample, reg_alpha, reg_lambda, min_split_gain`. Objective = `run_cv` score. ~50–100 trials |
+| 4.5 | LightGBM tuning with Optuna | feat_v1 | Tune `num_leaves, min_child_samples, learning_rate, colsample_bytree, subsample, reg_alpha, reg_lambda, min_split_gain`. Objective = `run_cv` score. ~50–100 trials |
 | 4.6 | Tuning the best of XGB/CatBoost the same way | 4.1/4.2 | |
 | 4.7 | Objective variants: plain binary vs `focal` / `cross_entropy` (LGBM `xentropy`) | best GBM | Expect focal to hurt logloss. Test once and log it |
 | 4.8 | Seed averaging: 5 model seeds inside each fold | best of each family | Usually a small, reliable logloss gain |
@@ -80,7 +80,7 @@ For every model you consider final:
 - A short note in your Model choice ADR: which runs to blend, and how correlated their OOFs are (`np.corrcoef`)
 
 ## Done when
-- [ ] XGBoost, CatBoost, linear and NN results logged against baseline_lgb
+- [ ] XGBoost, CatBoost, linear and NN results logged against feat_v1
 - [ ] Best GBM tuned and confirmed on 3 seeds
 - [ ] Calibration method chosen with an honest (nested) OOF score and an ADR
 - [ ] Hand-off files and notes ready for Germain

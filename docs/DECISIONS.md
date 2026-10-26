@@ -14,12 +14,21 @@ Append-only and newest first. Every experiment gets a row in the table below, **
 | 2026-10-26 | josetseph | cv_seed44 | baseline_lgb, seed 44 (noise floor). Score 0.71471 | 0.24675 | 0.90882 | – | 🔬 ADR-0002 |
 | 2026-10-26 | josetseph | cv_seed43 | baseline_lgb, seed 43 (noise floor). Score 0.71500 | 0.24660 | 0.90919 | – | 🔬 ADR-0002 |
 | 2026-10-26 | josetseph | verify_baseline | Re-ran baseline after the PR #1 merge. CV score 0.71399 | 0.24738 | 0.90863 | – | ✅ Joseph's reference |
+| 2026-10-26 | josetseph | e1_raw_only | raw columns only, no engineered features (ADR-0004) | 0.27374 | 0.88517 | – | ❌ |
+| 2026-10-26 | josetseph | e2_no_raw | baseline groups without raw m-columns | 0.24676 | 0.90910 | – | 🔬 |
+| 2026-10-26 | josetseph | e3_win | + `win` group (recent 3 vs older 3 months). Score 0.72947 | 0.23544 | 0.91723 | – | ✅ |
+| 2026-10-26 | josetseph | e4_win_win2 / _avg / _act / _share | + one group each on top of win. 0.72903 / 0.73022 / 0.72934 / 0.73019 | – | – | – | ❌ noise |
+| 2026-10-26 | josetseph | e5_wsplit | + other window splits. 0.72938 | 0.23550 | 0.91714 | – | ❌ |
+| 2026-10-26 | josetseph | e5_combo(_noraw) | win+avg+share, with/without raw. 0.73008 / 0.73024. 3-seed mean (no raw) 0.73017 | 0.23486 | 0.91769 | – | ❌ = feat_v1, more feats |
+| 2026-10-26 | josetseph | e6_rel | + ARPU/segment-relative. 0.73016 | 0.23492 | 0.91765 | – | ❌ noise |
+| 2026-10-26 | josetseph | **feat_v1** | trend+flow+win, no raw (167 feats). Score 0.72995. 3-seed mean **0.73017** | 0.23509 | 0.91754 | – | ✅ **new parent** (ADR-0004) |
 
 ## Decisions
 Decisions are recorded as ADRs (Architecture Decision Records), one file per topic, in [`docs/adr/`](adr/README.md). Copy [`adr/template.md`](adr/template.md) to add one, or update an existing ADR if the decision belongs to its topic.
 
 | # | Title | Status | Date |
 |---|---|---|---|
+| [0004](adr/0004-feature-set-v1.md) | Feature set v1 (recent-vs-older windows) | Accepted | 2026-10-26 |
 | [0003](adr/0003-metric-probe-constant-submissions.md) | Metric probe with constant submissions | Accepted, done | 2026-10-21 |
 | [0002](adr/0002-validation-and-modelling-rules.md) | Validation & modelling rules | Accepted (final) | 2026-10-26 |
 | [0001](adr/0001-project-setup-and-reproducibility.md) | Project setup & reproducibility | Accepted | 2026-10-20 |

@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import log_loss, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
-from features import build
+from features import DEFAULT, DEFAULT_RAW, build
 
 SEED = 42
 N_FOLDS = 5
@@ -15,10 +15,10 @@ def score(logloss, auc):
     return 0.6 + 0.4 * auc - 1.0084 * logloss
 
 
-def load():
+def load(groups=DEFAULT, raw=DEFAULT_RAW):
     """-> X, Xt, y, test_ids. Categoricals share codes between train and test."""
     tr, te = pd.read_csv("data/Train.csv"), pd.read_csv("data/Test.csv")
-    X, Xt = build(tr), build(te)
+    X, Xt = build(tr, groups, raw), build(te, groups, raw)
     for c in X.select_dtypes("category"):
         Xt[c] = pd.Categorical(Xt[c], categories=X[c].cat.categories)
     return X, Xt, tr[TARGET].to_numpy(), te.ID

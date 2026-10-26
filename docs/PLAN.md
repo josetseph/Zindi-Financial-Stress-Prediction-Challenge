@@ -16,24 +16,20 @@ Do this before anyone tunes anything. The rest of the team relies on its CV sche
 - [x] 1.5 CV scheme: 5-fold seed 42. Gains > 0.001 score, confirm small ones on seeds 42/43/44
 - [x] 1.6 First real LB submission (CV 0.714 vs LB 0.720). Tracking continues in DECISIONS.md
 
-## Stage 2: EDA (feeds the Stage 3 ideas) — owner: Joseph
-- [ ] Univariate target rate and AUC per raw column. Find the strongest raw signals
-- [ ] Distributions: zeros, heavy tails, odd constant values, rounding artefacts (synthetic-data clues)
-- [ ] How the target relates to balance trend, withdraw/deposit ratio and activity decline
-- [ ] Interactions with segment and earning_pattern (does stress mean something different for each?)
-- [ ] Hidden structure in the IDs? (Check only. Don't exploit it if it's a leak; that breaks the rules.)
+## Stage 2: EDA — owner: Joseph ✅ (`src/eda.py`, findings in ADR-0004)
+- [x] Univariate AUC per raw column: max 0.573, so the signal is in combinations
+- [x] Distributions: no negatives or NaNs, 2-decimal money. Counterparties > volume in 10–31% of rows (synthetic data, no signal)
+- [x] Target vs balance trend, out/in ratio, inflow decline: strong (10%→25%, 24%→8.5%, 23%→9% across quintiles)
+- [x] segment × earning_pattern: segment matters (0.13–0.19), earning_pattern doesn't
+- [x] ID structure: none (AUC 0.508)
 
-## Stage 3: Feature engineering (ablate one group at a time) — owner: Joseph
-- [ ] Raw only vs raw + current features (is the engineered set actually helping?)
-- [ ] Per type: mean/std/min/max, last-vs-history ratios, slope, months-since-last-active, number of active months
-- [ ] Per-transaction averages: total_value / volume, highest / total (lumpiness)
-- [ ] Flows: inflow−outflow, cumulative net flow, cash-out share (withdraw / inflow), P2P dependence (received / total inflow)
-- [ ] Balance: min, drawdown (max→m1), volatility, balance / outflow coverage months, months with a balance drop
-- [ ] Diversity: counterparties per volume, trend in counterparty count
-- [ ] Normalising by arpu / segment (relative instead of absolute amounts)
-- [ ] Group-relative features: value vs segment/region median
-- [ ] Log transforms (for linear models and NNs)
-- [ ] Feature selection: drop zero/negative-importance features, permutation importance, null-importance test
+## Stage 3: Feature engineering — owner: Joseph ✅ v1 (ADR-0004)
+- [x] Raw only vs engineered: 0.678 vs 0.714. Engineered features matter
+- [x] **Recent (m1–3) vs older (m4–6) windows for every type × stat + balance + flows: +0.0155 → feat_v1**
+- [x] Drop raw m-columns: same score, 167 instead of 341 features
+- [x] Rejected (noise): month-over-month ratios, ticket size/lumpiness, activity/recency, composition, other window splits, ARPU/segment-relative
+- [ ] Feature selection on feat_v1 (null importance / permutation): maybe later, low expected gain
+- [ ] Retry rejected groups for linear/NN models (with Liza)
 
 ## Stage 4: Models (each one on the best feature set) — owner: Liza
 - [ ] LightGBM tuning (Optuna is allowed; it's hyperparameter search, not AutoML): leaves, min_child, lr, regularisation, colsample

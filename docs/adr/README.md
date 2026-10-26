@@ -15,3 +15,4 @@ One file per decision. ADRs are never deleted: when a decision changes, write a 
 | [0001](0001-project-setup-and-reproducibility.md) | Project setup & reproducibility | Accepted | 2026-10-20 |
 | [0002](0002-validation-and-modelling-rules.md) | Validation & modelling rules | Accepted (final) | 2026-10-26 |
 | [0003](0003-metric-probe-constant-submissions.md) | Metric probe with constant submissions | Accepted | 2026-10-21 |
+| [0004](0004-feature-set-v1.md) | Feature set v1 (recent-vs-older windows) | Accepted | 2026-10-26 |
