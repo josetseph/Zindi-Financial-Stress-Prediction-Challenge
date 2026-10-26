@@ -20,10 +20,11 @@ Read `docs/KNOWLEDGE.md` (facts so far) and `docs/DECISIONS.md` (how to log work
 
 ## 1.2 Metric probe (2 submissions)
 The score is "60% logloss + 40% AUC", but the exact formula isn't published (logloss is lower-better, AUC higher-better).
+- **Already done:** SampleSubmission (all 0.5): logloss = ln 2 = 0.693147, AUC = 0.5 → public score **0.101028053**. The simple formulas don't fit (see KNOWLEDGE.md → Leaderboard probes), so a normalisation is involved.
 - Submit **constant 0.15** to the LB. Expected: AUC = 0.5 and logloss ≈ 0.4227 if the test positive rate is about 15%.
 - Submit **constant 0.10**. AUC is still 0.5, and logloss = −(p·ln 0.10 + (1−p)·ln 0.90), where p is the test positive rate.
 - Then submit **`submissions/baseline_lgb.csv`**, which has known CV values, as a third data point.
-- Fit the candidate formulas (e.g. `0.6*(1-ll) + 0.4*auc`, `0.6*ll + 0.4*(1-auc)`, …) to the 3 LB scores. Two constants with the same AUC also let you back out p.
+- Fit the candidate formulas (with the 0.5 point, that's 4 data points) (e.g. `0.6*(1-ll) + 0.4*auc`, `0.6*ll + 0.4*(1-auc)`, …) to the 3 LB scores. Two constants with the same AUC also let you back out p.
 - **Deliverable:** add a `score(y, p)` function in `src/train.py` that mirrors the LB and print it next to logloss/AUC. Record the formula and the test positive rate in KNOWLEDGE.md.
 - Submissions are shared across the team (10/day). Note in DECISIONS.md what you used.
 

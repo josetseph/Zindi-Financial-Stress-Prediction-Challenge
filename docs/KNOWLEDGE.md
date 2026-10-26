@@ -13,6 +13,7 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 - **LB split:** the overview says public 30%, the rules say 20%. Either way the public LB is small (~6–9k rows), so trust CV over LB.
 - **Rules:** open-source only, **no AutoML**, only the provided data, pretrained models OK if they're open, fixed seeds required. The top 10 must submit reproducible code within 48h. Data leaks or exploits can lead to disqualification.
 - **Team:** max 4. No new members in the final 5 days. Don't share code outside the team.
+- **Our Zindi team: JIGL** (leader josetseph; members lnaikins, germainemil, lisrice98). Formed 2026-10-20. GitHub repo invites sent; not all accepted yet.
 
 ## Data (verified 2026-10-20)
 - `Train.csv` 40,000 × 184, `Test.csv` 30,000 × 183. Target `liquidity_stress_next_30d`.
@@ -27,6 +28,13 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
   - `m{1..6}_daily_avg_bal`
 - Single-variable target rate: segment HVC 0.19 / LVC 0.17 / MVC 0.13. Gender, smartphone, earning_pattern and region are all ≈ flat (0.13–0.155).
 - The full dictionary is in `data/data_dictionary.csv` (download it from Zindi, see README).
+
+## Leaderboard probes
+| Date | File | True logloss | True AUC | Public score |
+|---|---|---|---|---|
+| 2026-10-20 | SampleSubmission (all 0.5) | 0.693147 (ln 2, independent of labels) | 0.5 | **0.101028053** (rank 87) |
+
+- The obvious formulas **don't fit**: `0.6*(1-ll)+0.4*auc` = 0.384 and `0.6*ll+0.4*(1-auc)` = 0.616. Zindi must normalise or transform at least one metric. We also don't yet know whether the LB is higher-is-better.
 
 ## Open questions
 - [x] Exact metric formula → `0.6 + 0.4·AUC − 1.0084·LogLoss`, higher is better (see Competition above).
