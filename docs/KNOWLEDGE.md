@@ -46,6 +46,7 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 - [ ] Which of 20% / 30% is the real public LB share?
 
 ## Learnings (from experiments)
+- 2026-10-27: **The CV gain holds on the LB.** feat_v1 LB 0.73543 vs CV 0.72995 (gap +0.0055). Baseline LB 0.72033 vs CV 0.71399 (gap +0.0063). LB gain +0.0151 vs CV gain +0.0160. The gap is stable, so keep trusting CV.
 - 2026-10-26: **The signal is in recent (m1–3) vs older (m4–6) comparisons**: balance, inflow, out/in ratio change, withdrawals. Raw columns are individually weak (AUC ≤ 0.573). The window features gave +0.0155. Other splits, ratios and normalisations add nothing. Features have plateaued at ~0.730 with LGBM (ADR-0004).
 - 2026-10-26: The data is synthetic (unique counterparties > transactions in 10–31% of rows), so look for the generator's structure rather than real-world behaviour.
 - 2026-10-26: **Noise floor.** Seed-to-seed std of the 5-fold score is 0.0005 (range 0.001). Treat gains < 0.001 as noise and confirm < 0.003 on 3 seeds. 10-fold scores ~0.0025 higher than 5-fold, so never compare across schemes.

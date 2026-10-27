@@ -21,7 +21,7 @@ Append-only and newest first. Every experiment gets a row in the table below, **
 | 2026-10-26 | josetseph | e5_wsplit | + other window splits. 0.72938 | 0.23550 | 0.91714 | – | ❌ |
 | 2026-10-26 | josetseph | e5_combo(_noraw) | win+avg+share, with/without raw. 0.73008 / 0.73024. 3-seed mean (no raw) 0.73017 | 0.23486 | 0.91769 | – | ❌ = feat_v1, more feats |
 | 2026-10-26 | josetseph | e6_rel | + ARPU/segment-relative. 0.73016 | 0.23492 | 0.91765 | – | ❌ noise |
-| 2026-10-26 | josetseph | **feat_v1** | trend+flow+win, no raw (167 feats). Score 0.72995. 3-seed mean **0.73017** | 0.23509 | 0.91754 | – | ✅ **new parent** (ADR-0004) |
+| 2026-10-26 | josetseph | **feat_v1** | trend+flow+win, no raw (167 feats). Score 0.72995. 3-seed mean **0.73017** | 0.23509 | 0.91754 | 0.735425596 | ✅ **new parent** (ADR-0004) |
 
 ## Decisions
 Decisions are recorded as ADRs (Architecture Decision Records), one file per topic, in [`docs/adr/`](adr/README.md). Copy [`adr/template.md`](adr/template.md) to add one, or update an existing ADR if the decision belongs to its topic.
