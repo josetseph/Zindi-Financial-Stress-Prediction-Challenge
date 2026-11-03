@@ -24,7 +24,7 @@ uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF log
 |---|---|
 | Joseph | Stages 2–3: EDA & features. Reviews every stage |
 | Alice | Stage 1 ✅ done ([brief](docs/tasks/stage1_alice.md)) |
-| Liza | Stages 4–5: models & calibration ([brief](docs/tasks/stage4_5_liza.md)) |
+| Liza | Stages 4–5 ([brief](docs/tasks/stage4_5_liza.md)), done by Joseph ✅ |
 | Germain | Stages 6–7: ensembling, final selection, reproducible pipeline |
 
 ## Docs (keep these updated)
@@ -37,7 +37,9 @@ uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF log
 ## Code layout
 - `src/features.py`: `build(df)` → feature frame (shared by all models)
 - `src/cv.py`: `load()`, `score()`, `run_cv(fit_predict, run, ...)`. **Every model script uses `run_cv`** so OOFs share folds and can be blended
-- `src/train.py`: LightGBM baseline (template for new model scripts)
+- `src/train.py`: LightGBM, tuned (template for new model scripts). `train_cat.py` (**best**: run with `--bag 5`), `train_xgb.py`, `train_lr.py`, `train_mlp.py`
+- `src/tune.py`: Optuna search. `src/calibrate.py`: reliability check + nested calibration
+- `src/eda.py`: Stage 2 report
 - `src/stage1_checks.py`: repeat-customer + adversarial checks
 
 ## Workflow

@@ -22,12 +22,26 @@ Append-only and newest first. Every experiment gets a row in the table below, **
 | 2026-10-26 | josetseph | e5_combo(_noraw) | win+avg+share, with/without raw. 0.73008 / 0.73024. 3-seed mean (no raw) 0.73017 | 0.23486 | 0.91769 | – | ❌ = feat_v1, more feats |
 | 2026-10-26 | josetseph | e6_rel | + ARPU/segment-relative. 0.73016 | 0.23492 | 0.91765 | – | ❌ noise |
 | 2026-10-26 | josetseph | **feat_v1** | trend+flow+win, no raw (167 feats). Score 0.72995. 3-seed mean **0.73017** | 0.23509 | 0.91754 | 0.735425596 | ✅ **new parent** (ADR-0004) |
+| 2026-11-03 | josetseph | m41_xgb | XGBoost (Stage 4.1). Score 0.72913 | 0.23572 | 0.91708 | – | ❌ ADR-0005 |
+| 2026-11-03 | josetseph | m42_cat | CatBoost depth 6 (4.2). Score 0.73288 | 0.23270 | 0.91885 | – | ✅ |
+| 2026-11-03 | josetseph | m43_lr | Logistic regression (4.3). Score 0.66180 | 0.28423 | 0.87105 | – | ❌ |
+| 2026-11-03 | josetseph | m44_mlp | MLP, 3-seed avg (4.4). Score 0.68781 | 0.26611 | 0.89039 | – | ❌ |
+| 2026-11-03 | josetseph | m45_lgb_nl7/5/4 | Optuna-tuned LGBM, lr 0.02, leaves 7/5/4. 0.73188 / 0.73208 / 0.73159 | – | – | – | ✅ leaves 5 |
+| 2026-11-03 | josetseph | m45_lgb_s42/43/44 | tuned LGBM now in train.py. 0.73218 / 0.73145 / 0.73158, mean **0.73174** | 0.23332 | 0.91865 | – | ✅ +0.0016 |
+| 2026-11-03 | josetseph | m46_cat_s42/43/44 | tuned CatBoost depth 4. 0.73299 / 0.73287 / 0.73321, mean **0.73302** | 0.23263 | 0.91893 | – | ✅ +0.0029 |
+| 2026-11-03 | josetseph | m48_lgb_bag5 | tuned LGBM, 5 seeds/fold. 0.73222 | 0.23328 | 0.91866 | – | ❌ no gain |
+| 2026-11-03 | josetseph | **m48_cat_bag5** | tuned CatBoost, 5 seeds/fold. **0.73348** | 0.23227 | 0.91926 | – | ✅ **best, new parent** |
+| 2026-11-03 | josetseph | m49_cat_lr01 | CatBoost lr 0.01. 0.73314 | 0.23253 | 0.91905 | – | ❌ noise, 3× slower |
+| 2026-11-03 | josetseph | calibration (5.1–5.4) | temp/Platt/beta/isotonic, nested, on 4 runs: ≤ +0.0001, isotonic −0.0005 to −0.0009 | – | – | – | ❌ ADR-0006 |
+| 2026-11-03 | josetseph | stack (5.5) | logistic stack on logits of cat/lgb/xgb/mlp/lr: 0.73368 vs cat alone 0.73362 | – | – | – | ❌ ≤ +0.0001 |
 
 ## Decisions
 Decisions are recorded as ADRs (Architecture Decision Records), one file per topic, in [`docs/adr/`](adr/README.md). Copy [`adr/template.md`](adr/template.md) to add one, or update an existing ADR if the decision belongs to its topic.
 
 | # | Title | Status | Date |
 |---|---|---|---|
+| [0006](adr/0006-calibration.md) | Calibration | Accepted | 2026-11-03 |
+| [0005](adr/0005-model-choice.md) | Model choice | Accepted | 2026-11-03 |
 | [0004](adr/0004-feature-set-v1.md) | Feature set v1 (recent-vs-older windows) | Accepted | 2026-10-26 |
 | [0003](adr/0003-metric-probe-constant-submissions.md) | Metric probe with constant submissions | Accepted, done | 2026-10-21 |
 | [0002](adr/0002-validation-and-modelling-rules.md) | Validation & modelling rules | Accepted (final) | 2026-10-26 |

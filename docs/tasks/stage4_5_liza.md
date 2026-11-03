@@ -1,5 +1,7 @@
 # Stages 4–5 brief: Models & calibration (owner: Liza)
 
+> **Completed 2026-11-03 by Joseph** (Liza unavailable). Results: [ADR-0005](../adr/0005-model-choice.md) and [ADR-0006](../adr/0006-calibration.md).
+
 **Goal:** find the model(s) and probability calibration that maximise our `score`, and leave behind OOF files that Germain can blend in Stage 6.
 **Branch:** one per experiment, e.g. `liza/catboost`, `liza/calibration`. Open a PR to `main`; Joseph reviews before merge.
 **Score:** `score = 0.6 + 0.4·AUC − 1.0084·LogLoss`, where higher is better. Logloss counts ~2.5× more than AUC per unit, so **well-calibrated probabilities matter most**.
@@ -80,8 +82,8 @@ For every model you consider final:
 - A short note in your Model choice ADR: which runs to blend, and how correlated their OOFs are (`np.corrcoef`)
 
 ## Done when
-- [ ] XGBoost, CatBoost, linear and NN results logged against feat_v1
-- [ ] Best GBM tuned and confirmed on 3 seeds
-- [ ] Calibration method chosen with an honest (nested) OOF score and an ADR
-- [ ] Hand-off files and notes ready for Germain
-- [ ] Every run logged in DECISIONS.md, every submission's LB recorded
+- [x] XGBoost, CatBoost, linear and NN results logged against feat_v1
+- [x] Best GBM tuned and confirmed on 3 seeds
+- [x] Calibration method chosen with an honest (nested) OOF score and an ADR
+- [x] Hand-off files and notes ready for Germain
+- [x] Every run logged in DECISIONS.md, every submission's LB recorded
