@@ -143,8 +143,23 @@ def g_rel(df, out):
         out[f"{k}_segrel"] = (v - v.groupby(seg).transform("median")).to_numpy()
 
 
+PEER_KEYS = ["w_in_lr", "w_outin_change", "w_daily_avg_bal_lr", "w_outin_r", "w_withdraw_total_value_lr",
+             "w_paybill_total_value_lr", "w_net_r", "w_bal_cover_r"]
+
+
+def g_peer(df, out):
+    """Customer vs peers: key window features minus the median, and as a percentile, within segment /
+    earning_pattern / region (within df; train and test are the same population)."""
+    for by in ("segment", "earning_pattern", "region"):
+        g = df[by].to_numpy()
+        for k in PEER_KEYS:
+            v = pd.Series(out[k], index=df.index).groupby(g)
+            out[f"pr_{k}_{by}_d"] = (out[k] - v.transform("median")).to_numpy()
+            out[f"pr_{k}_{by}_q"] = v.rank(pct=True).to_numpy()
+
+
 GROUPS = {"trend": g_trend, "flow": g_flow, "win": g_win, "win2": g_win2, "avg": g_avg, "act": g_act,
-          "share": g_share, "wsplit": g_wsplit, "rel": g_rel}  # rel needs win before it
+          "share": g_share, "wsplit": g_wsplit, "rel": g_rel, "peer": g_peer}  # rel, peer need win before them
 
 
 def build(df: pd.DataFrame, groups=DEFAULT, raw=DEFAULT_RAW) -> pd.DataFrame:

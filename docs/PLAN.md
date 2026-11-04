@@ -43,16 +43,18 @@ Do this before anyone tunes anything. The rest of the team relies on its CV sche
 - [x] Temperature/Platt/beta: ≤ +0.0001. Isotonic hurts. **No calibration for finals**
 - [x] Blend-level calibration: a logistic stack on logits gives ≤ +0.0001 (Stage 6 ceiling is small)
 
-## Stage 6: Ensembling — owner: Germain
-- [ ] Simple average vs rank-average (rank averaging breaks calibration, so recalibrate afterwards)
-- [ ] Weighted blend fitted on OOF (scipy minimise logloss)
-- [ ] Stacking: LR meta-model on OOF predictions
-- [ ] Check the correlation between OOF predictions (only diverse models help)
+## Stage 6: Ensembling (done by Joseph ✅, ADR-0007)
+- [x] Simple average vs rank-average: plain mean of 6 models 0.72993 (worse). Rank average skipped (breaks calibration)
+- [x] Weighted blend fitted on OOF (`src/blend.py`, logit space, nested): 0.73421 vs best single 0.73402
+- [x] Stacking: LR meta-model on logits, ≤ +0.0001 (Stage 5)
+- [x] OOF correlation: GBMs 0.99+, GAM 0.96 (weight 0), MLP 0.91 (too weak)
+- [x] Extra (Joseph): feature set v2 (+avg, act, share), peer/rel features ❌, GAM diversity model, full-train refit (`--full`)
 
-## Stage 7: Final selection & code review prep — owner: Germain
-- [ ] Pick 2 finals: (a) best CV, (b) a robust/diverse blend. Don't just take the best public LB
-- [ ] Clean repro script: one command from raw data to submission, fixed seeds, pinned `uv.lock`
-- [ ] README write-up for Zindi code review
+## Stage 7: Final selection & code review prep (done by Joseph ✅, ADR-0007)
+- [x] 2 finals: (A) `m53_cat_aas_bag5_full` best single CatBoost, (B) `m54_blend`. Chosen on CV, not public LB
+- [x] Clean repro script: `./reproduce.sh` (raw data → both finals, fixed seeds, `uv sync --frozen`, verified bit-identical OOF)
+- [x] README section for the Zindi code review
+- [ ] Submit A, B and fallback `m50_cat_aas_bag5`, log LB, tick 2 finals on Zindi (Joseph)
 
 ## Team & ownership
 Joseph reviews every stage before it merges. Rule: nothing merges into `main` without a row in the DECISIONS.md experiment table that he can rerun.
@@ -62,4 +64,4 @@ Joseph reviews every stage before it merges. Rule: nothing merges into `main` wi
 | Joseph | Stages 2–3: EDA & features (+ reviews every stage) | – |
 | Alice | Stage 1 ✅ (done) | [stage1](tasks/stage1_alice.md) |
 | Liza | Stages 4–5 (done by Joseph ✅) | [stage4_5](tasks/stage4_5_liza.md) |
-| Germain | Stages 6–7: ensembling, final selection, reproducible pipeline | – |
+| Germain | Stages 6–7 (done by Joseph ✅) | [ADR-0007](adr/0007-ensembling-and-finals.md) |

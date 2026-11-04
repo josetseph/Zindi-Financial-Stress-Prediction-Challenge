@@ -30,10 +30,22 @@ Append-only and newest first. Every experiment gets a row in the table below, **
 | 2026-11-03 | josetseph | m45_lgb_s42/43/44 | tuned LGBM now in train.py. 0.73218 / 0.73145 / 0.73158, mean **0.73174** | 0.23332 | 0.91865 | – | ✅ +0.0016 |
 | 2026-11-03 | josetseph | m46_cat_s42/43/44 | tuned CatBoost depth 4. 0.73299 / 0.73287 / 0.73321, mean **0.73302** | 0.23263 | 0.91893 | – | ✅ +0.0029 |
 | 2026-11-03 | josetseph | m48_lgb_bag5 | tuned LGBM, 5 seeds/fold. 0.73222 | 0.23328 | 0.91866 | – | ❌ no gain |
-| 2026-11-03 | josetseph | **m48_cat_bag5** | tuned CatBoost, 5 seeds/fold. **0.73348** | 0.23227 | 0.91926 | – | ✅ **best, new parent** |
+| 2026-11-03 | josetseph | **m48_cat_bag5** | tuned CatBoost, 5 seeds/fold. **0.73348** | 0.23227 | 0.91926 | 0.73717 | ✅ **best, new parent** (CV→LB +0.0037, smaller than usual +0.006) |
 | 2026-11-03 | josetseph | m49_cat_lr01 | CatBoost lr 0.01. 0.73314 | 0.23253 | 0.91905 | – | ❌ noise, 3× slower |
 | 2026-11-03 | josetseph | calibration (5.1–5.4) | temp/Platt/beta/isotonic, nested, on 4 runs: ≤ +0.0001, isotonic −0.0005 to −0.0009 | – | – | – | ❌ ADR-0006 |
 | 2026-11-03 | josetseph | stack (5.5) | logistic stack on logits of cat/lgb/xgb/mlp/lr: 0.73368 vs cat alone 0.73362 | – | – | – | ❌ ≤ +0.0001 |
+| 2026-11-04 | josetseph | abl_raw | m45 CatBoost + raw m1..m6 columns. 0.73288 (parent 0.73299) | 0.23270 | 0.91883 | – | ❌ |
+| 2026-11-04 | josetseph | abl_w2ws | m45 CatBoost + win2, wsplit. 0.73235 | 0.23316 | 0.91865 | – | ❌ |
+| 2026-11-04 | josetseph | abl_all | m45 CatBoost + all 9 groups. 0.73346 | 0.23225 | 0.91916 | – | ❌ superseded by abl_aas |
+| 2026-11-04 | josetseph | abl_aas (s42/43/44) | m45 CatBoost + avg, act, share. 0.73375 / 0.73348 / 0.73419, mean **0.73381** vs 0.73302 (+0.0008, positive on all 3 seeds, under the 0.001 bar) | 0.23206 | 0.91940 | – | ⚠️ borderline, LB decides via m50 |
+| 2026-11-04 | josetseph | GAM probe (scratch) | spline-GAM vs CatBoost on top-k features: top6 0.664 vs 0.664, top10 0.705 vs 0.715, top16 0.710 vs 0.728. Signal is additive on the top 6 only, then interactions + long tail | – | – | – | ℹ️ no simple generator formula |
+| 2026-11-04 | josetseph | **m50_cat_aas_bag5** | tuned CatBoost bag5 on feature set v2 (+avg, act, share). **0.73402** (+0.0005 vs m48) | 0.23184 | 0.91951 | – | ✅ new parent (ADR-0007) |
+| 2026-11-04 | josetseph | abl_aas_peer | m50 features + g_peer (vs segment/earning/region median & pct), seed 42. 0.73370 vs 0.73375 | 0.23206 | 0.91927 | – | ❌ |
+| 2026-11-04 | josetseph | abl_aas_rel | m50 features + g_rel, seed 42. 0.73355 | 0.23221 | 0.91928 | – | ❌ |
+| 2026-11-04 | josetseph | m51_gam | spline GAM (5 quantile knots, cubic) + L2 LR, C=0.001 (swept 3e-4/1e-3/3e-3/1e-2/3e-2: 0.70815/0.71447/0.71388/0.70947/0.70375). OOF corr w/ CatBoost 0.96 | 0.24662 | 0.90791 | – | ℹ️ diversity model, weight 0 |
+| 2026-11-04 | josetseph | m52_lgb_aas_bag5 | tuned LGBM bag5 on feature set v2. 0.73257 | 0.23304 | 0.91891 | – | ℹ️ blend input |
+| 2026-11-04 | josetseph | m53_cat_aas_bag5 (+_full) | = m50 rerun (OOF identical, max diff 0.0) + full-train refit, 1091 iters x 5 seeds | 0.23184 | 0.91951 | – | ✅ **Final A** (_full) |
+| 2026-11-04 | josetseph | m54_blend | logit-weighted blend m50 0.88 / m52 0.07 / m48_lgb 0.10, nested **0.73421**. Plain mean of 6 models 0.72993 | 0.23163 | 0.91946 | – | ✅ **Final B** |
 
 ## Decisions
 Decisions are recorded as ADRs (Architecture Decision Records), one file per topic, in [`docs/adr/`](adr/README.md). Copy [`adr/template.md`](adr/template.md) to add one, or update an existing ADR if the decision belongs to its topic.
@@ -41,6 +53,7 @@ Decisions are recorded as ADRs (Architecture Decision Records), one file per top
 | # | Title | Status | Date |
 |---|---|---|---|
 | [0006](adr/0006-calibration.md) | Calibration | Accepted | 2026-11-03 |
+| [0007](adr/0007-ensembling-and-finals.md) | Feature set v2, ensembling, finals | Accepted | 2026-11-04 |
 | [0005](adr/0005-model-choice.md) | Model choice | Accepted | 2026-11-03 |
 | [0004](adr/0004-feature-set-v1.md) | Feature set v1 (recent-vs-older windows) | Accepted | 2026-10-26 |
 | [0003](adr/0003-metric-probe-constant-submissions.md) | Metric probe with constant submissions | Accepted, done | 2026-10-21 |
