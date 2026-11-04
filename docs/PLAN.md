@@ -31,19 +31,17 @@ Do this before anyone tunes anything. The rest of the team relies on its CV sche
 - [ ] Feature selection on feat_v1 (null importance / permutation): maybe later, low expected gain
 - [ ] Retry rejected groups for linear/NN models (with Liza)
 
-## Stage 4: Models (each one on the best feature set) — owner: Liza
-- [ ] LightGBM tuning (Optuna is allowed; it's hyperparameter search, not AutoML): leaves, min_child, lr, regularisation, colsample
-- [ ] XGBoost
-- [ ] CatBoost (native categoricals, often better calibrated)
-- [ ] Logistic regression on log/standardised features (a calibrated, diverse model)
-- [ ] MLP / TabM-style NN on quantile-transformed features
-- [ ] Objective variants: binary vs focal (focal likely hurts logloss; test it anyway)
-- [ ] Seed averaging (5 seeds) for each final model
+## Stage 4: Models — owner: Liza → done by Joseph ✅ (ADR-0005)
+- [x] XGBoost 0.72913, CatBoost 0.73288, logistic 0.66180, MLP 0.68781 (seed 42, vs feat_v1 0.72995)
+- [x] Optuna: LGBM (num_leaves 5) mean 0.73174, CatBoost (depth 4) mean 0.73302. Shallow trees win
+- [x] Objective variants: skipped (xentropy = binary for 0/1 labels; focal hurts calibration)
+- [x] Seed bagging: CatBoost bag5 **0.73348 (best)**. LGBM: no gain
+- [x] lr 0.01: no gain, 3× slower
 
-## Stage 5: Calibration (60% of the score is logloss) — owner: Liza
-- [ ] Check the reliability curve on OOF
-- [ ] Platt / temperature scaling / isotonic fitted on OOF, then compare OOF logloss (nested CV to avoid optimism)
-- [ ] Clip the extremes to [1e-4, 1−1e-4] for safety only, without rounding
+## Stage 5: Calibration — owner: Liza → done by Joseph ✅ (ADR-0006)
+- [x] Reliability: GBMs already calibrated
+- [x] Temperature/Platt/beta: ≤ +0.0001. Isotonic hurts. **No calibration for finals**
+- [x] Blend-level calibration: a logistic stack on logits gives ≤ +0.0001 (Stage 6 ceiling is small)
 
 ## Stage 6: Ensembling — owner: Germain
 - [ ] Simple average vs rank-average (rank averaging breaks calibration, so recalibrate afterwards)
@@ -63,5 +61,5 @@ Joseph reviews every stage before it merges. Rule: nothing merges into `main` wi
 |---|---|---|
 | Joseph | Stages 2–3: EDA & features (+ reviews every stage) | – |
 | Alice | Stage 1 ✅ (done) | [stage1](tasks/stage1_alice.md) |
-| Liza | Stages 4–5: models & calibration | [stage4_5](tasks/stage4_5_liza.md) |
+| Liza | Stages 4–5 (done by Joseph ✅) | [stage4_5](tasks/stage4_5_liza.md) |
 | Germain | Stages 6–7: ensembling, final selection, reproducible pipeline | – |

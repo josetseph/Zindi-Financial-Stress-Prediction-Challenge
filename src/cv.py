@@ -38,3 +38,24 @@ def run_cv(fit_predict, run, X, Xt, y, test_ids, seed=SEED, folds=N_FOLDS):
     pd.DataFrame({"ID": test_ids, "Target": pred}).to_csv(f"submissions/{run}.csv", index=False)
     np.save(f"submissions/{run}_oof.npy", oof)
     return s
+
+
+def main(fit_predict, doc):
+    """Shared CLI for every model script: <run> [--seed] [--folds] [--bag N] [--groups] [--raw/--no-raw]."""
+    import argparse
+    from features import DEFAULT
+    ap = argparse.ArgumentParser(description=doc)
+    ap.add_argument("run")
+    ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--folds", type=int, default=N_FOLDS)
+    ap.add_argument("--groups", default=",".join(DEFAULT), help="feature groups from features.GROUPS; empty = none")
+    ap.add_argument("--raw", action=argparse.BooleanOptionalAction, default=DEFAULT_RAW, help="include raw m1..m6 columns")
+    ap.add_argument("--bag", type=int, default=1, help="average N model seeds inside each fold (Stage 4.8)")
+    a = ap.parse_args()
+    if a.bag > 1:
+        fit_one = fit_predict
+
+        def fit_predict(Xa, ya, Xb, yb, Xt, seed):
+            ps = [fit_one(Xa, ya, Xb, yb, Xt, seed * 100 + k) for k in range(a.bag)]
+            return np.mean([p[0] for p in ps], 0), np.mean([p[1] for p in ps], 0)
+    return run_cv(fit_predict, a.run, *load([g for g in a.groups.split(",") if g], raw=a.raw), seed=a.seed, folds=a.folds)

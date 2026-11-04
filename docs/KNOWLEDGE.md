@@ -16,7 +16,7 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 - **Our Zindi team: JIGL** (leader josetseph; members lnaikins, germainemil, lisrice98). Formed 2026-10-20. GitHub repo invites sent; not all accepted yet.
 
 ## Validation (ADR-0002)
-- 5-fold stratified, seed 42, via `src/cv.py`. Compare runs on `score`. Current parent: **feat_v1 = 0.72995** (seed 42), 3-seed mean 0.73017. The old baseline was 0.71399.
+- 5-fold stratified, seed 42, via `src/cv.py`. Compare runs on `score`. Current best: **m48_cat_bag5 = 0.73348** (seed 42, `src/train_cat.py --bag 5`). Previous: feat_v1 0.72995, old baseline 0.71399.
 
 ## Data (verified 2026-10-20)
 - `Train.csv` 40,000 × 184, `Test.csv` 30,000 × 183. Target `liquidity_stress_next_30d`.
@@ -46,6 +46,8 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 - [ ] Which of 20% / 30% is the real public LB share?
 
 ## Learnings (from experiments)
+- 2026-11-03: **CatBoost (depth 4) with 5-seed bagging is the best single model: 0.73348** (+0.0035 over feat_v1). Shallow trees beat deep ones, and LGBM tuning picked 5 leaves.
+- 2026-11-03: **GBMs are already calibrated.** Platt/beta/temperature ≤ +0.0001, isotonic hurts. Tree models are 0.99 correlated, so stacking with XGB/MLP/LR adds ≤ +0.0001.
 - 2026-10-27: **The CV gain holds on the LB.** feat_v1 LB 0.73543 vs CV 0.72995 (gap +0.0055). Baseline LB 0.72033 vs CV 0.71399 (gap +0.0063). LB gain +0.0151 vs CV gain +0.0160. The gap is stable, so keep trusting CV.
 - 2026-10-26: **The signal is in recent (m1–3) vs older (m4–6) comparisons**: balance, inflow, out/in ratio change, withdrawals. Raw columns are individually weak (AUC ≤ 0.573). The window features gave +0.0155. Other splits, ratios and normalisations add nothing. Features have plateaued at ~0.730 with LGBM (ADR-0004).
 - 2026-10-26: The data is synthetic (unique counterparties > transactions in 10–31% of rows), so look for the generator's structure rather than real-world behaviour.
