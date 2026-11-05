@@ -1,6 +1,6 @@
 # ADR-0007: Feature set v2, ensembling and final selection (Stages 6–7)
 
-- **Status:** Accepted (finals' public LB to be filled in)
+- **Status:** Accepted
 - **Date:** 2026-11-04
 - **Owner:** Joseph (Germain's stages, done by Joseph)
 
@@ -16,18 +16,19 @@
 | Diverse model: spline GAM on all v2 features (`train_gam.py`, C swept 3e-4…3e-2) | 0.71447 (vs LR 0.662, MLP 0.688). OOF corr with CatBoost 0.96 | Gets weight 0 in the blend |
 | Stage 6 blend: logit-space non-negative weights + intercept, scored nested (`blend.py`) | Plain mean 0.73181 (weak models drag it down). Weighted **0.73421** vs CatBoost 0.73402: **+0.0002**. Weights: CatBoost 0.88, LGBM-v2 0.07, LGBM-v1 0.10 | Final B |
 | Rank averaging | Not run: it destroys calibration, and logloss is 60% of the score | – |
-| Full-train refit (`--full`: 100% of train, 1.2× the mean early-stopped rounds = 1091, 5 seeds) | Not CV-measurable. Test corr with the fold-average 0.9992, same mean | Final A, LB decides |
+| Full-train refit (`--full`: 100% of train, 1.2× the mean early-stopped rounds = 1091, 5 seeds) | Not CV-measurable. Test corr with the fold-average 0.9992, same mean | LB 0.73813 vs fold-average 0.73828: no gain (−0.00015, within noise). Not used |
 
 GBM OOFs correlate at 0.99+. The only different model (GAM) is too weak to earn weight. **Ensembling ceiling ≈ +0.0002**, as Stage 5 predicted.
 
 ## Decision: finals
-- **A: `m53_cat_aas_bag5_full.csv`.** CatBoost (ADR-0005 params), feature set v2, 5 seeds, refit on all of train. Best single model.
-- **B: `m54_blend.csv`.** Weighted blend of CatBoost-v2 + LGBM-v2 + LGBM-v1, the most diverse option.
-- Fallback for A, if the refit scores worse on the LB than the fold-average: `m50_cat_aas_bag5.csv`.
-- Submit all three. Pick finals by **CV first**; use the public LB only to catch a broken file. Never take the best public LB alone.
+- **A: `m50_cat_aas_bag5.csv`.** CatBoost (ADR-0005 params), feature set v2, 5 seeds per fold. Best single model. CV 0.73402, LB 0.73828.
+- **B: `m54_blend.csv`.** Weighted blend of CatBoost-v2 + LGBM-v2 + LGBM-v1. Best on both CV (0.73421) and LB (0.73877).
+- Rejected: `m53_cat_aas_bag5_full.csv`, the full-train refit. LB 0.73813, and it was to be replaced by m50 if it scored lower.
+- Pick finals by **CV first**; use the public LB only to catch a broken file. Never take the best public LB alone.
+- CV→LB gaps: m50 +0.0043, m54 +0.0046. The LB differences between these three are under 0.001, so they don't prove any one is better.
 
 ## Reproducibility (Zindi code review)
-`./reproduce.sh` goes from raw CSVs to both finals: `uv sync --frozen`, fixed seeds everywhere, about 1 h on 8 cores. Determinism checked: a rerun's OOF matched the original bit-for-bit (max diff 0.0).
+`./reproduce.sh` goes from raw CSVs to both finals: `uv sync --frozen`, fixed seeds everywhere, about 10 min on 8 cores. Verified 2026-11-05: a full run reproduced all four submission files byte-for-byte on the same machine, including both finals. Not tested on another machine (ADR-0001).
 
 ## Consequences
 - Feature set v2 = `trend,flow,win,avg,act,share`. Scripts pass it via `--groups`. `features.DEFAULT` stays v1 so older runs still reproduce.

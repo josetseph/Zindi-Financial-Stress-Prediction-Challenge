@@ -39,13 +39,13 @@ Append-only and newest first. Every experiment gets a row in the table below, **
 | 2026-11-04 | josetseph | abl_all | m45 CatBoost + all 9 groups. 0.73346 | 0.23225 | 0.91916 | – | ❌ superseded by abl_aas |
 | 2026-11-04 | josetseph | abl_aas (s42/43/44) | m45 CatBoost + avg, act, share. 0.73375 / 0.73348 / 0.73419, mean **0.73381** vs 0.73302 (+0.0008, positive on all 3 seeds, under the 0.001 bar) | 0.23206 | 0.91940 | – | ⚠️ borderline, LB decides via m50 |
 | 2026-11-04 | josetseph | GAM probe (scratch) | spline-GAM vs CatBoost on top-k features: top6 0.664 vs 0.664, top10 0.705 vs 0.715, top16 0.710 vs 0.728. Signal is additive on the top 6 only, then interactions + long tail | – | – | – | ℹ️ no simple generator formula |
-| 2026-11-04 | josetseph | **m50_cat_aas_bag5** | tuned CatBoost bag5 on feature set v2 (+avg, act, share). **0.73402** (+0.0005 vs m48) | 0.23184 | 0.91951 | – | ✅ new parent (ADR-0007) |
+| 2026-11-04 | josetseph | **m50_cat_aas_bag5** | tuned CatBoost bag5 on feature set v2 (+avg, act, share). **0.73402** (+0.0005 vs m48) | 0.23184 | 0.91951 | 0.73828038 | ✅ **Final A** (ADR-0007) |
 | 2026-11-04 | josetseph | abl_aas_peer | m50 features + g_peer (vs segment/earning/region median & pct), seed 42. 0.73370 vs 0.73375 | 0.23206 | 0.91927 | – | ❌ |
 | 2026-11-04 | josetseph | abl_aas_rel | m50 features + g_rel, seed 42. 0.73355 | 0.23221 | 0.91928 | – | ❌ |
 | 2026-11-04 | josetseph | m51_gam | spline GAM (5 quantile knots, cubic) + L2 LR, C=0.001 (swept 3e-4/1e-3/3e-3/1e-2/3e-2: 0.70815/0.71447/0.71388/0.70947/0.70375). OOF corr w/ CatBoost 0.96 | 0.24662 | 0.90791 | – | ℹ️ diversity model, weight 0 |
 | 2026-11-04 | josetseph | m52_lgb_aas_bag5 | tuned LGBM bag5 on feature set v2. 0.73257 | 0.23304 | 0.91891 | – | ℹ️ blend input |
-| 2026-11-04 | josetseph | m53_cat_aas_bag5 (+_full) | = m50 rerun (OOF identical, max diff 0.0) + full-train refit, 1091 iters x 5 seeds | 0.23184 | 0.91951 | – | ✅ **Final A** (_full) |
-| 2026-11-04 | josetseph | m54_blend | logit-weighted blend m50 0.88 / m52 0.07 / m48_lgb 0.10, nested **0.73421**. Plain mean of 6 models 0.72993 | 0.23163 | 0.91946 | – | ✅ **Final B** |
+| 2026-11-04 | josetseph | m53_cat_aas_bag5 (+_full) | = m50 rerun (OOF identical, max diff 0.0) + full-train refit, 1091 iters x 5 seeds | 0.23184 | 0.91951 | 0.738129991 (_full) | ❌ refit no better than m50 |
+| 2026-11-04 | josetseph | m54_blend | logit-weighted blend m50 0.88 / m52 0.07 / m48_lgb 0.10, nested **0.73421**. Plain mean of 6 models 0.72993 | 0.23163 | 0.91946 | 0.738767175 | ✅ **Final B**, best LB |
 
 ## Decisions
 Decisions are recorded as ADRs (Architecture Decision Records), one file per topic, in [`docs/adr/`](adr/README.md). Copy [`adr/template.md`](adr/template.md) to add one, or update an existing ADR if the decision belongs to its topic.

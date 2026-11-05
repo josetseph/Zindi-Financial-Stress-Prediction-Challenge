@@ -51,10 +51,11 @@ Do this before anyone tunes anything. The rest of the team relies on its CV sche
 - [x] Extra (Joseph): feature set v2 (+avg, act, share), peer/rel features ❌, GAM diversity model, full-train refit (`--full`)
 
 ## Stage 7: Final selection & code review prep (done by Joseph ✅, ADR-0007)
-- [x] 2 finals: (A) `m53_cat_aas_bag5_full` best single CatBoost, (B) `m54_blend`. Chosen on CV, not public LB
-- [x] Clean repro script: `./reproduce.sh` (raw data → both finals, fixed seeds, `uv sync --frozen`, verified bit-identical OOF)
+- [x] 2 finals: (A) `m50_cat_aas_bag5` best single CatBoost (LB 0.73828), (B) `m54_blend` (LB 0.73877). Full refit rejected (LB 0.73813)
+- [x] Clean repro script: `./reproduce.sh` (raw data → both finals, fixed seeds, `uv sync --frozen`, full run reproduced both finals byte-for-byte)
 - [x] README section for the Zindi code review
-- [ ] Submit A, B and fallback `m50_cat_aas_bag5`, log LB, tick 2 finals on Zindi (Joseph)
+- [x] Submitted all three and logged the LB
+- [ ] Tick m50 (`oy4JAeaj`) and m54 (`XSD9WfKT`) as finals on Zindi (Joseph)
 
 ## Team & ownership
 Joseph reviews every stage before it merges. Rule: nothing merges into `main` without a row in the DECISIONS.md experiment table that he can rerun.

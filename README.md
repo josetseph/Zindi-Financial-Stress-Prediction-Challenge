@@ -28,8 +28,8 @@ uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF log
 | Germain | Stages 6–7 ([ADR-0007](docs/adr/0007-ensembling-and-finals.md)), done by Joseph ✅ |
 
 ## Reproducing our final submissions (Zindi code review)
-Put the Zindi CSVs in `data/`, then run `./reproduce.sh` (about 1 h on 8 cores). It runs `uv sync --frozen` (Python 3.12, locked packages) and every model with fixed seeds, and writes the two finals:
-- `submissions/m53_cat_aas_bag5_full.csv`: CatBoost, feature set v2, 5 seeds, refit on all of train
+Put the Zindi CSVs in `data/`, then run `./reproduce.sh` (about 10 min on 8 cores). It runs `uv sync --frozen` (Python 3.12, locked packages) and every model with fixed seeds, and writes the two finals:
+- `submissions/m50_cat_aas_bag5.csv`: CatBoost, feature set v2, 5 seeds per fold
 - `submissions/m54_blend.csv`: weighted blend of CatBoost + 2 LightGBMs
 
 Only the provided data and open-source libraries are used. Predictions are raw probabilities, never rounded. Rationale: [ADR-0007](docs/adr/0007-ensembling-and-finals.md).
