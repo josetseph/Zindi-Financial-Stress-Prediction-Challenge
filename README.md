@@ -25,7 +25,14 @@ uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF log
 | Joseph | Stages 2–3: EDA & features. Reviews every stage |
 | Alice | Stage 1 ✅ done ([brief](docs/tasks/stage1_alice.md)) |
 | Liza | Stages 4–5 ([brief](docs/tasks/stage4_5_liza.md)), done by Joseph ✅ |
-| Germain | Stages 6–7: ensembling, final selection, reproducible pipeline |
+| Germain | Stages 6–7 ([ADR-0007](docs/adr/0007-ensembling-and-finals.md)), done by Joseph ✅ |
+
+## Reproducing our final submissions (Zindi code review)
+Put the Zindi CSVs in `data/`, then run `./reproduce.sh` (about 10 min on 8 cores). It runs `uv sync --frozen` (Python 3.12, locked packages) and every model with fixed seeds, and writes the two finals:
+- `submissions/m50_cat_aas_bag5.csv`: CatBoost, feature set v2, 5 seeds per fold
+- `submissions/m54_blend.csv`: weighted blend of CatBoost + 2 LightGBMs
+
+Only the provided data and open-source libraries are used. Predictions are raw probabilities, never rounded. Rationale: [ADR-0007](docs/adr/0007-ensembling-and-finals.md).
 
 ## Docs (keep these updated)
 - `docs/PLAN.md`: stages and the experiment checklist
@@ -37,7 +44,8 @@ uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF log
 ## Code layout
 - `src/features.py`: `build(df)` → feature frame (shared by all models)
 - `src/cv.py`: `load()`, `score()`, `run_cv(fit_predict, run, ...)`. **Every model script uses `run_cv`** so OOFs share folds and can be blended
-- `src/train.py`: LightGBM, tuned (template for new model scripts). `train_cat.py` (**best**: run with `--bag 5`), `train_xgb.py`, `train_lr.py`, `train_mlp.py`
+- `src/train.py`: LightGBM, tuned (template for new model scripts). `train_cat.py` (**best**: run with `--bag 5`, `--full` adds a full-train refit), `train_xgb.py`, `train_lr.py`, `train_mlp.py`, `train_gam.py`
+- `src/blend.py`: Stage 6 logit-weighted blend with an honest nested score
 - `src/tune.py`: Optuna search. `src/calibrate.py`: reliability check + nested calibration
 - `src/eda.py`: Stage 2 report
 - `src/stage1_checks.py`: repeat-customer + adversarial checks

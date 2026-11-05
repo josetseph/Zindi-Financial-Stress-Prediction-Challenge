@@ -51,11 +51,21 @@ def main(fit_predict, doc):
     ap.add_argument("--groups", default=",".join(DEFAULT), help="feature groups from features.GROUPS; empty = none")
     ap.add_argument("--raw", action=argparse.BooleanOptionalAction, default=DEFAULT_RAW, help="include raw m1..m6 columns")
     ap.add_argument("--bag", type=int, default=1, help="average N model seeds inside each fold (Stage 4.8)")
+    ap.add_argument("--full", action="store_true",
+                    help="after CV, refit on 100%% of train for 1.2x the mean early-stopped rounds -> <run>_full.csv "
+                         "(model script must accept iters= and expose fit_predict.best)")
     a = ap.parse_args()
+    fit_one = fit_predict
     if a.bag > 1:
-        fit_one = fit_predict
 
         def fit_predict(Xa, ya, Xb, yb, Xt, seed):
             ps = [fit_one(Xa, ya, Xb, yb, Xt, seed * 100 + k) for k in range(a.bag)]
             return np.mean([p[0] for p in ps], 0), np.mean([p[1] for p in ps], 0)
-    return run_cv(fit_predict, a.run, *load([g for g in a.groups.split(",") if g], raw=a.raw), seed=a.seed, folds=a.folds)
+    X, Xt, y, ids = load([g for g in a.groups.split(",") if g], raw=a.raw)
+    s = run_cv(fit_predict, a.run, X, Xt, y, ids, seed=a.seed, folds=a.folds)
+    if a.full:  # ponytail: CV can't score this; judge it on the LB
+        iters = int(np.mean(fit_one.best) * 1.2)
+        p = np.mean([fit_one(X, y, None, None, Xt, a.seed * 100 + k, iters=iters)[1] for k in range(a.bag)], 0)
+        pd.DataFrame({"ID": ids, "Target": p}).to_csv(f"submissions/{a.run}_full.csv", index=False)
+        print(f"FULL {a.run}: iters={iters} bag={a.bag} mean_pred={p.mean():.4f}")
+    return s
