@@ -158,8 +158,134 @@ def g_peer(df, out):
             out[f"pr_{k}_{by}_q"] = v.rank(pct=True).to_numpy()
 
 
+def _flows(df):
+    """(n, 6) arrays of total inflow and outflow per month, m1 first."""
+    return (sum(_m(df, f"{t}_total_value", MONTHS) for t in INFLOW), sum(_m(df, f"{t}_total_value", MONTHS) for t in OUTFLOW))
+
+
+def g_stat(df, out):
+    """Shape of each 6-month series: extremes, volatility, decline runs, recency-weighted level."""
+    w = 0.5 ** np.arange(6); w /= w.sum()
+    for c in [f"{t}_{s}" for t in TXNS for s in ("total_value", "volume")] + ["daily_avg_bal"]:
+        m = _m(df, c, MONTHS)
+        down = m[:, :5] < m[:, 1:]  # month i lower than the month before it
+        out[f"st_{c}_min"], out[f"st_{c}_max"] = m.min(1), m.max(1)
+        out[f"st_{c}_cv"] = m.std(1) / (m.mean(1) + 1)
+        out[f"st_{c}_argmax"] = m.argmax(1)
+        out[f"st_{c}_ndown"], out[f"st_{c}_run"] = down.sum(1), down.cumprod(1).sum(1)
+        out[f"st_{c}_ewm"] = (m @ w) / (m.mean(1) + 1)
+        out[f"st_{c}_m1_vs_max"] = m[:, 0] / (m.max(1) + 1)
+
+
+def g_cum(df, out):
+    """Cumulative net flow, negative-net streaks, and whether balance moves agree with the flows."""
+    inf, outf = _flows(df)
+    net, bal = inf - outf, _m(df, "daily_avg_bal", MONTHS)
+    for k in (1, 2, 3, 6):
+        out[f"cu_net_{k}"] = net[:, :k].sum(1)
+        out[f"cu_outin_{k}"] = outf[:, :k].sum(1) / (inf[:, :k].sum(1) + 1)
+    neg = net < 0
+    out["cu_nneg"], out["cu_negrun"], out["cu_netmin"] = neg.sum(1), neg.cumprod(1).sum(1), net.min(1)
+    gap = (bal[:, :5] - bal[:, 1:]) - net[:, :5]  # balance change minus net flow
+    out["cu_recon_m1"], out["cu_recon_abs"] = gap[:, 0], np.abs(gap).mean(1)
+    out["cu_sign_agree"] = (np.sign(bal[:, :5] - bal[:, 1:]) == np.sign(net[:, :5])).sum(1)
+
+
+def g_runway(df, out):
+    """How long the balance covers spending, over several windows."""
+    inf, outf = _flows(df)
+    bal = _m(df, "daily_avg_bal", MONTHS)
+    for k in (1, 2, 6):
+        out[f"ru_cover_{k}"] = bal[:, :k].mean(1) / (outf[:, :k].mean(1) + 1)
+        out[f"ru_in_bal_{k}"] = inf[:, :k].mean(1) / (bal[:, :k].mean(1) + 1)
+    out["ru_minbal_cover"] = bal.min(1) / (outf.mean(1) + 1)
+    bills = _m(df, "paybill_total_value", (1,)) + _m(df, "withdraw_total_value", (1,))
+    out["ru_bal_bills_m1"] = bal[:, 0] / (bills[:, 0] + 1)
+
+
+def g_cp(df, out):
+    """Value and volume per counterparty, recent vs older."""
+    tot = {"r": 0, "o": 0}
+    for t in TXNS:
+        for w, ms in (("r", (1, 2, 3)), ("o", (4, 5, 6))):
+            cp = _m(df, f"{t}_{COUNTERPARTY[t]}", ms).sum(1)
+            tot[w] = tot[w] + cp
+            out[f"cp_{t}_val_{w}"] = _m(df, f"{t}_total_value", ms).sum(1) / (cp + 1)
+            out[f"cp_{t}_vol_{w}"] = _m(df, f"{t}_volume", ms).sum(1) / (cp + 1)
+        out[f"cp_{t}_val_lr"] = _lr(out[f"cp_{t}_val_r"], out[f"cp_{t}_val_o"])
+    out["cp_total_r"], out["cp_total_lr"] = tot["r"], _lr(tot["r"], tot["o"])
+
+
+def g_arpu(df, out):
+    """Money and activity relative to ARPU, age and the 90-day activity rate."""
+    inf, outf = _flows(df)
+    bal = _m(df, "daily_avg_bal", MONTHS)
+    a, act = df["arpu"].to_numpy(float) + 1, df["x_90_d_activity_rate"].to_numpy(float)
+    vol = sum(_m(df, f"{t}_volume", (1, 2, 3)).sum(1) for t in TXNS)
+    out["ar_out_r"], out["ar_in_r"] = outf[:, :3].mean(1) / a, inf[:, :3].mean(1) / a
+    out["ar_out_o"], out["ar_bal_r"] = outf[:, 3:].mean(1) / a, bal[:, :3].mean(1) / a
+    out["ar_vol_r"], out["ar_vol_act"] = vol / a, vol / (act + 1e-3)
+    out["ar_act_x_ballr"] = act * _lr(bal[:, :3].mean(1), bal[:, 3:].mean(1))
+    out["ar_age_bal"] = bal[:, :3].mean(1) / (df["age"].to_numpy(float) + 1)
+
+
+def g_cross(df, out):
+    """Categorical crosses."""
+    for a, b in (("segment", "earning_pattern"), ("region", "segment"), ("region", "earning_pattern"),
+                 ("gender", "segment"), ("smartphone", "segment"), ("smartphone", "earning_pattern")):
+        out[f"cx_{a}_{b}"] = (df[a].astype(str) + "|" + df[b].astype(str)).to_numpy()
+
+
+INTER_KEYS = ["w_in_lr", "w_outin_change", "w_daily_avg_bal_lr", "w_outin_r", "w_daily_avg_bal_diff",
+              "w_withdraw_total_value_lr", "w_paybill_total_value_lr", "w_net_r"]
+
+
+def g_inter(df, out):
+    """Pairwise products and ratios of the top window features (needs win)."""
+    for i, a in enumerate(INTER_KEYS):
+        for b in INTER_KEYS[i + 1:]:
+            out[f"ix_{a}_x_{b}"] = out[a] * out[b]
+            out[f"ix_{a}_d_{b}"] = out[a] / (np.abs(out[b]) + 1e-3)
+
+
+def g_win3(df, out):
+    """Window pairs no other group covers."""
+    inf, outf = _flows(df)
+    series = {"in": inf, "out": outf, **{c: _m(df, c, MONTHS) for c in ("daily_avg_bal", "withdraw_total_value",
+              "deposit_total_value", "received_total_value", "paybill_total_value")}}
+    for name, (r, o) in {"1v6": ((0,), (5,)), "12v56": ((0, 1), (4, 5)), "2v3": ((1,), (2,)), "3v4": ((2,), (3,))}.items():
+        for c, m in series.items():
+            out[f"w3_{c}_{name}"] = _lr(m[:, r].mean(1), m[:, o].mean(1))
+
+
+def g_incons(df, out):
+    """Synthetic-data artefacts: impossible combinations per window (counterparties > volume, highest > total)."""
+    for w, ms in (("r", (1, 2, 3)), ("o", (4, 5, 6)), ("a", MONTHS)):
+        cp = sum((_m(df, f"{t}_{COUNTERPARTY[t]}", ms) > _m(df, f"{t}_volume", ms)).sum(1) for t in TXNS)
+        hi = sum((_m(df, f"{t}_highest_amount", ms) > _m(df, f"{t}_total_value", ms)).sum(1) for t in TXNS)
+        out[f"ic_cp_{w}"], out[f"ic_hi_{w}"] = cp, hi
+
+
+def g_zero(df, out):
+    """Which months each type was active, as a 6-bit code, plus total empty cells."""
+    bits = 2 ** np.arange(6)
+    for t in TXNS:
+        out[f"ze_{t}_code"] = (_m(df, f"{t}_volume", MONTHS) > 0) @ bits
+    a = np.stack([_m(df, f"{t}_volume", MONTHS) == 0 for t in TXNS], 2)
+    out["ze_empty_r"], out["ze_empty_o"] = a[:, :3].sum((1, 2)), a[:, 3:].sum((1, 2))
+
+
+def g_digit(df, out):
+    """Number artefacts: fractional part and integer-ness of the base columns."""
+    for c in ("arpu", "age", "x_90_d_activity_rate", "m1_daily_avg_bal", "m1_withdraw_total_value"):
+        v = df[c].to_numpy(float)
+        out[f"dg_{c}_frac"], out[f"dg_{c}_int"] = v - np.floor(v), (v == np.floor(v)).astype(int)
+
+
 GROUPS = {"trend": g_trend, "flow": g_flow, "win": g_win, "win2": g_win2, "avg": g_avg, "act": g_act,
-          "share": g_share, "wsplit": g_wsplit, "rel": g_rel, "peer": g_peer}  # rel, peer need win before them
+          "share": g_share, "wsplit": g_wsplit, "rel": g_rel, "peer": g_peer, "stat": g_stat, "cum": g_cum, "runway": g_runway, "cp": g_cp, "arpu": g_arpu,
+          "cross": g_cross, "inter": g_inter, "win3": g_win3, "incons": g_incons, "zero": g_zero,
+          "digit": g_digit}  # rel, peer, inter need win before them
 
 
 def build(df: pd.DataFrame, groups=DEFAULT, raw=DEFAULT_RAW) -> pd.DataFrame:
@@ -170,6 +296,6 @@ def build(df: pd.DataFrame, groups=DEFAULT, raw=DEFAULT_RAW) -> pd.DataFrame:
     if not raw:
         base = base[CATS + ["arpu", "age", "x_90_d_activity_rate"]]
     feats = pd.concat([base, pd.DataFrame(out, index=df.index)], axis=1)
-    for c in CATS:
+    for c in CATS + [c for c in feats if c.startswith("cx_")]:
         feats[c] = feats[c].astype("category")
     return feats
