@@ -211,7 +211,67 @@ def m_nn(Xa, ya, Xb, yb, Xt, seed, hidden=(256, 256), drop=0.2, wd=1e-4, lr=1e-3
     return pb, pt
 
 
-MODELS = dict(cat=m_cat, lgb=m_lgb, xgb=m_xgb, hgb=m_hgb, sk=m_sk, gam=m_gam, ebm=m_ebm, nn=m_nn)
+def m_seq(Xa, ya, Xb, yb, Xt, seed, kind="gru", size=64, drop=0.2, lr=1e-3, wd=1e-4, epochs=60, batch=256, nbag=3, patience=8):
+    """Reads the monthly columns as a 6-step sequence (oldest first), joined with the other features. Needs raw=True."""
+    import re
+    import torch
+    from torch import nn
+    torch.set_num_threads(THREADS)
+    ms = [c for c in Xa if re.match(r"m1_", c)]
+    seq = [[f"m{i}_{c[3:]}" for c in ms] for i in range(6, 0, -1)]
+    other = [c for c in Xa if not re.match(r"m[1-6]_", c)]
+    def tens(d):
+        v = np.stack([d[c].to_numpy(float) for c in seq], 1)
+        return np.sign(v) * np.log1p(np.abs(v))
+    SA, SB, ST = tens(Xa), tens(Xb), tens(Xt)
+    mu, sd = SA.mean((0, 1), keepdims=True), SA.std((0, 1), keepdims=True) + 1e-6
+    A, B, T = dense(Xa[other], Xb[other], Xt[other], seed)
+    SA, SB, ST, A, B, T, Y = (torch.tensor(v, dtype=torch.float32) for v in ((SA - mu) / sd, (SB - mu) / sd, (ST - mu) / sd, A, B, T, ya.astype(float)))
+
+    class Net(nn.Module):
+        def __init__(s):
+            super().__init__()
+            c = SA.shape[2]
+            if kind == "gru":
+                s.enc = nn.GRU(c, size, batch_first=True, bidirectional=True)
+            else:
+                s.enc = nn.Sequential(nn.Conv1d(c, size, 2), nn.ReLU(), nn.Conv1d(size, size * 2, 2), nn.ReLU())
+            s.head = nn.Sequential(nn.Linear(size * 2 + A.shape[1], 256), nn.ReLU(), nn.Dropout(drop), nn.Linear(256, 128), nn.ReLU(), nn.Dropout(drop), nn.Linear(128, 1))
+
+        def forward(s, q, x):
+            h = s.enc(q)[1].transpose(0, 1).flatten(1) if kind == "gru" else s.enc(q.transpose(1, 2)).mean(2)
+            return s.head(torch.cat([h, x], 1))[:, 0]
+
+    def pred(net, Q, X):
+        net.eval()
+        with torch.no_grad():
+            return np.concatenate([torch.sigmoid(net(Q[i:i + 4096], X[i:i + 4096])).numpy() for i in range(0, len(X), 4096)])
+
+    pb, pt = 0, 0
+    for b_ in range(nbag):
+        torch.manual_seed(seed * 100 + b_)
+        net = Net()
+        opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=wd)
+        sch = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * (len(A) // batch + 1))
+        best, state, bad = 9e9, None, 0
+        for ep in range(epochs):
+            net.train()
+            perm = torch.randperm(len(A))
+            for i in range(0, len(A), batch):
+                ix = perm[i:i + batch]
+                loss = nn.functional.binary_cross_entropy_with_logits(net(SA[ix], A[ix]), Y[ix])
+                opt.zero_grad(); loss.backward(); opt.step(); sch.step()
+            ll = log_loss(yb, np.clip(pred(net, SB, B), 1e-6, 1 - 1e-6))
+            if ll < best:
+                best, state, bad = ll, {k: v.clone() for k, v in net.state_dict().items()}, 0
+            elif (bad := bad + 1) >= patience:
+                break
+        net.load_state_dict(state)
+        pb, pt = pb + pred(net, SB, B) / nbag, pt + pred(net, ST, T) / nbag
+    return pb, pt
+
+
+MODELS = dict(seq=m_seq, cat=m_cat, lgb=m_lgb, xgb=m_xgb, hgb=m_hgb, sk=m_sk, gam=m_gam, ebm=m_ebm, nn=m_nn)
 
 
 # ---------- wrappers: change what the model sees inside each fold, so nothing leaks from the validation rows
@@ -242,6 +302,37 @@ def w_topn(fit, Xa, ya, Xb, yb, Xt, seed, n=150):
     m.fit(Xa.astype({c: str for c in cats}), ya, cat_features=cats)
     keep = list(pd.Series(m.get_feature_importance(), Xa.columns).nlargest(n).index)
     return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
+
+
+def _imp(Xa, ya, seed, kind="PredictionValuesChange"):
+    import catboost as cb
+    cats = split_cats(Xa)
+    m = cb.CatBoostClassifier(**{**CAT, **QUICK}, random_seed=seed, verbose=0, thread_count=THREADS, allow_writing_files=False)
+    pool = cb.Pool(Xa.astype({c: str for c in cats}), ya, cat_features=cats)
+    m.fit(pool)
+    return pd.Series(m.get_feature_importance(pool, type=kind), Xa.columns)
+
+
+def w_lfc(fit, Xa, ya, Xb, yb, Xt, seed, n=30):
+    """Keep the top n by LossFunctionChange (how much logloss each feature actually saves)."""
+    keep = list(_imp(Xa, ya, seed, "LossFunctionChange").nlargest(n).index)
+    return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
+
+
+def w_rfe(fit, Xa, ya, Xb, yb, Xt, seed, n=30):
+    """Recursive elimination: halve the feature list, refitting the ranking each time."""
+    keep = list(Xa.columns)
+    while len(keep) > n:
+        keep = list(_imp(Xa[keep], ya, seed).nlargest(max(n, len(keep) // 2)).index)
+    return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
+
+
+def w_mono(fit, Xa, ya, Xb, yb, Xt, seed, n=8, **kw):
+    """Force the top n features to move risk in one direction, the sign taken from the training fold."""
+    from features import INTER_KEYS
+    keys = [k for k in INTER_KEYS if k in Xa][:n]
+    sign = {k: int(np.sign(pd.Series(Xa[k].to_numpy()).corr(pd.Series(ya), method="spearman"))) for k in keys}
+    return m_cat(Xa, ya, Xb, yb, Xt, seed, monotone_constraints=sign, **kw)
 
 
 def w_dropcorr(fit, Xa, ya, Xb, yb, Xt, seed, r=0.98):
@@ -489,6 +580,50 @@ add("n2_top50", "nn", wrap=(w_topn, dict(n=50)), **PT)
 add("n2_allnew", "nn", groups=f"{V2},stat,cum,runway,cp,arpu,win3,incons,zero", **PT)
 add("n2_raw", "nn", raw=True, **PT)
 add("n2_winflow", "nn", groups="win,flow", **PT)
+
+# Wave 3: better selection, diversity on selected features, sequence nets, monotonicity
+ALLNEW = f"{V2},stat,cum,runway,cp,arpu,cross,inter,win3,incons,zero"
+T30 = (w_topn, dict(n=30))
+for n in (30, 50, 75, 100):
+    add(f"s3_allnew_top{n}", groups=ALLNEW, wrap=(w_topn, dict(n=n)))
+for n in (20, 30, 50, 75):
+    add(f"s3_lfc{n}", wrap=(w_lfc, dict(n=n)))
+    add(f"s3_rfe{n}", wrap=(w_rfe, dict(n=n)))
+add("s3_allnew_lfc50", groups=ALLNEW, wrap=(w_lfc, dict(n=50)))
+add("s3_allnew_rfe50", groups=ALLNEW, wrap=(w_rfe, dict(n=50)))
+for k, vs in dict(rsm=(0.5, 0.8, 1.0), depth=(3, 5, 6), l2_leaf_reg=(1, 15), learning_rate=(0.015,)).items():
+    for v in vs:
+        add(f"c3_top30_{k}_{v}", wrap=T30, **{k: v})
+add("d3_lgb_top30", "lgb", wrap=T30)
+add("d3_lgb_top30_nl8", "lgb", wrap=T30, num_leaves=8, colsample_bytree=0.7)
+add("d3_xgb_top30", "xgb", wrap=T30, max_depth=3)
+add("d3_hgb_top30", "hgb", wrap=T30, max_features=0.7)
+add("d3_ebm_top30", "ebm", wrap=T30)
+add("d3_gam_top30", "gam", wrap=T30, C=0.01)
+add("d3_gam_top75", "gam", wrap=(w_topn, dict(n=75)), C=0.003)
+add("d3_rf_top30", "sk", kind="rf", wrap=T30, n_estimators=300, max_features=0.4)
+for kw in (dict(kind="gru"), dict(kind="gru", size=128), dict(kind="cnn"), dict(kind="gru", drop=0.4)):
+    add("q3_" + "_".join(str(v) for v in kw.values()), "seq", raw=True, groups=V2, **kw)
+add("q3_gru_rawonly", "seq", raw=True, groups="")
+add("c3_mono8", wrap=(w_mono, {}))
+add("c3_mono4", wrap=(w_mono, dict(n=4)))
+
+# Wave 4: non-tree models gain most from selection, so find their best feature count and settings
+for n in (15, 20, 25, 30, 40, 75):
+    add(f"n4_top{n}", "nn", wrap=(w_topn, dict(n=n)), **PT)
+for n in (20, 30, 50):
+    add(f"n4_rfe{n}", "nn", wrap=(w_rfe, dict(n=n)), **PT)
+T = (w_topn, dict(n=30))
+for name, kw in dict(small=dict(hidden=(256, 128)), wide=dict(hidden=(1024, 512)), drop1=dict(drop=0.1), drop5=dict(drop=0.5), plr32=dict(plr=32),
+                     plr8=dict(plr=8), sig03=dict(sigma=0.03), sig3=dict(sigma=0.3), k32=dict(k=32), lr5e4=dict(lr=5e-4), wd2=dict(wd=1e-2), mixup=dict(mixup=0.1)).items():
+    add(f"n4_t30_{name}", "nn", wrap=T, **{**PT, **kw})
+for n in (10, 15, 20, 25, 40, 50, 75, 100):
+    add(f"e4_top{n}", "ebm", wrap=(w_topn, dict(n=n)))
+for n in (20, 30, 50):
+    add(f"e4_rfe{n}", "ebm", wrap=(w_rfe, dict(n=n)))
+for name, kw in dict(int0=dict(interactions=0), int50=dict(interactions=50), int100=dict(interactions=100), lr005=dict(learning_rate=0.005, max_rounds=6000),
+                     bags8=dict(outer_bags=8), leaves2=dict(max_leaves=2), leaves5=dict(max_leaves=5), minleaf10=dict(min_samples_leaf=10), bins64=dict(max_bins=64)).items():
+    add(f"e4_t30_{name}", "ebm", wrap=T, **kw)
 
 
 def run_one(name, seed, threads):
