@@ -46,6 +46,7 @@ Append-only and newest first. Every experiment gets a row in the table below, **
 | 2026-11-04 | josetseph | m52_lgb_aas_bag5 | tuned LGBM bag5 on feature set v2. 0.73257 | 0.23304 | 0.91891 | – | ℹ️ blend input |
 | 2026-11-04 | josetseph | m53_cat_aas_bag5 (+_full) | = m50 rerun (OOF identical, max diff 0.0) + full-train refit, 1091 iters x 5 seeds | 0.23184 | 0.91951 | 0.738129991 (_full) | ❌ refit no better than m50 |
 | 2026-11-04 | josetseph | m54_blend | logit-weighted blend m50 0.88 / m52 0.07 / m48_lgb 0.10, nested **0.73421**. Plain mean of 6 models 0.72993 | 0.23163 | 0.91946 | 0.738767175 | ✅ **Final B**, best LB |
+| 2026-11-06 | josetseph | m60_blend6 | Stage 8 probe, seed-42 parts: logit-weighted CatBoost-ordered rsm0.5 0.22 / CatBoost-ordered allnew-top150 0.18 / NN RFE-20 0.14 / NN top30 plr32 0.23 / EBM RFE-30 0.17 / NN k32 0.10, nested **0.73676** (mean with seed 43 0.73642) | 0.22960 | 0.92073 | 0.740731377 | ✅ best LB, +0.00196 over m54; CV→LB +0.0040 |
 
 ## Decisions
 Decisions are recorded as ADRs (Architecture Decision Records), one file per topic, in [`docs/adr/`](adr/README.md). Copy [`adr/template.md`](adr/template.md) to add one, or update an existing ADR if the decision belongs to its topic.

@@ -145,8 +145,9 @@ def m_ebm(Xa, ya, Xb, yb, Xt, seed, **over):
 
 
 def m_nn(Xa, ya, Xb, yb, Xt, seed, hidden=(256, 256), drop=0.2, wd=1e-4, lr=1e-3, plr=0, k=1, epochs=60, batch=256,
-         smooth=0.0, mixup=0.0, nbag=3, patience=8, sigma=0.1):
-    """Torch MLP on quantile-normal inputs. plr>0: periodic numeric embeddings of that size (PLR). k>1: k parallel
+         smooth=0.0, mixup=0.0, nbag=3, patience=8, sigma=0.1, arch="mlp", layers=3):
+    """arch: mlp, res (residual blocks), dcn (DCN-v2 cross layers + deep), ft (FT-Transformer, needs plr = token size).
+    Torch MLP on quantile-normal inputs. plr>0: periodic numeric embeddings of that size (PLR). k>1: k parallel
     heads averaged (TabM-style). Early-stops on the validation fold; nbag seeds averaged. CPU, so it stays deterministic."""
     import torch
     from torch import nn
@@ -163,16 +164,47 @@ def m_nn(Xa, ya, Xb, yb, Xt, seed, hidden=(256, 256), drop=0.2, wd=1e-4, lr=1e-3
                 s.freq = nn.Parameter(torch.randn(n, plr) * sigma)
                 s.proj = nn.Linear(2 * plr, plr)
                 d = n * plr + A.shape[1] - n
-            layers = []
+            s.cat = None
+            if arch == "ft":
+                if A.shape[1] > n:
+                    s.cat = nn.Linear(A.shape[1] - n, plr)
+                s.cls = nn.Parameter(torch.randn(1, 1, plr) * 0.1)
+                s.enc = nn.TransformerEncoder(nn.TransformerEncoderLayer(plr, 4, plr * 2, drop, batch_first=True, norm_first=True), layers, enable_nested_tensor=False)
+                s.head = nn.Linear(plr, k)
+                return
+            if arch == "dcn":
+                s.cross = nn.ModuleList(nn.Linear(d, d) for _ in range(layers))
+            if arch == "res":
+                h = hidden[0]
+                s.inp = nn.Linear(d, h)
+                s.blocks = nn.ModuleList(nn.Sequential(nn.LayerNorm(h), nn.Linear(h, h), nn.ReLU(), nn.Dropout(drop), nn.Linear(h, h), nn.Dropout(drop)) for _ in range(layers))
+                s.head = nn.Linear(h, k)
+                return
+            w, seq = d, []
             for h in hidden:
-                layers += [nn.Linear(d, h), nn.ReLU(), nn.Dropout(drop)]
-                d = h
-            s.body, s.head = nn.Sequential(*layers), nn.Linear(d, k)
+                seq += [nn.Linear(w, h), nn.ReLU(), nn.Dropout(drop)]
+                w = h
+            s.body = nn.Sequential(*seq)
+            s.head = nn.Linear(w + d if arch == "dcn" else w, k)
 
         def forward(s, x):
             if plr:
                 a = 2 * torch.pi * x[:, :n, None] * s.freq
-                x = torch.cat([torch.relu(s.proj(torch.cat([a.sin(), a.cos()], -1))).flatten(1), x[:, n:]], 1)
+                e = torch.relu(s.proj(torch.cat([a.sin(), a.cos()], -1)))
+                if arch == "ft":
+                    toks = [s.cls.expand(len(x), -1, -1), e] + ([s.cat(x[:, n:])[:, None]] if s.cat is not None else [])
+                    return s.head(s.enc(torch.cat(toks, 1))[:, 0])
+                x = torch.cat([e.flatten(1), x[:, n:]], 1)
+            if arch == "res":
+                h = s.inp(x)
+                for b in s.blocks:
+                    h = h + b(h)
+                return s.head(h)
+            if arch == "dcn":
+                c = x
+                for l in s.cross:
+                    c = x * l(c) + c
+                return s.head(torch.cat([c, s.body(x)], 1))
             return s.head(s.body(x))
 
     def pred(net, X):
@@ -319,12 +351,66 @@ def w_lfc(fit, Xa, ya, Xb, yb, Xt, seed, n=30):
     return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
 
 
-def w_rfe(fit, Xa, ya, Xb, yb, Xt, seed, n=30):
+def w_rfe(fit, Xa, ya, Xb, yb, Xt, seed, n=30, kind="PredictionValuesChange"):
     """Recursive elimination: halve the feature list, refitting the ranking each time."""
     keep = list(Xa.columns)
     while len(keep) > n:
-        keep = list(_imp(Xa[keep], ya, seed).nlargest(max(n, len(keep) // 2)).index)
+        keep = list(_imp(Xa[keep], ya, seed, kind).nlargest(max(n, len(keep) // 2)).index)
     return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
+
+
+def m_dist(Xa, ya, Xb, yb, Xt, seed, teacher="cat", alpha=0.5, student="nn", tkw=None, rfe=0, **params):
+    """Distillation: train the student on alpha*label + (1-alpha)*teacher's inner-out-of-fold prediction (training rows only).
+    teacher "ens" averages CatBoost and the PLR net. rfe>0: the teacher sees all columns, the student only the RFE top rfe."""
+    from sklearn.model_selection import StratifiedKFold
+    def teach(*a):
+        if teacher == "ens":
+            return (m_cat(*a)[0] + m_nn(*a, **PT)[0]) / 2
+        return MODELS[teacher](*a, **(tkw or {}))[0]
+    soft = np.zeros(len(Xa))
+    for a, b in StratifiedKFold(4, shuffle=True, random_state=seed + 1).split(Xa, ya):
+        soft[b] = teach(Xa.iloc[a], ya[a], Xa.iloc[b], ya[b], Xa.iloc[b], seed)
+    t = alpha * ya + (1 - alpha) * soft
+    if rfe:
+        keep = list(Xa.columns)
+        while len(keep) > rfe:
+            keep = list(_imp(Xa[keep], ya, seed).nlargest(max(rfe, len(keep) // 2)).index)
+        Xa, Xb, Xt = Xa[keep], Xb[keep], Xt[keep]
+    if student == "cat":
+        params = {"loss_function": "CrossEntropy", **params}
+    return MODELS[student](Xa, t, Xb, yb, Xt, seed, **params)
+
+
+MODELS["dist"] = m_dist
+
+
+def w_perm(fit, Xa, ya, Xb, yb, Xt, seed, n=20, pre=60, **kw):
+    """Select by the net's own permutation importance on a 20% holdout, after a CatBoost cut to `pre` candidates."""
+    from sklearn.model_selection import train_test_split
+    keep = list(Xa.columns)
+    while len(keep) > pre:
+        keep = list(_imp(Xa[keep], ya, seed).nlargest(max(pre, len(keep) // 2)).index)
+    ia, ih = train_test_split(np.arange(len(Xa)), test_size=0.2, stratify=ya, random_state=seed)
+    H, rng = Xa.iloc[ih][keep], np.random.default_rng(seed)
+    perm = pd.concat([H] + [H.assign(**{c: rng.permutation(H[c].to_numpy())}).astype(H.dtypes) for c in keep])
+    _, p = m_nn(Xa.iloc[ia][keep], ya[ia], H, ya[ih], perm, seed, **{**PT, "nbag": 1, **kw})
+    p = np.clip(p, 1e-6, 1 - 1e-6).reshape(len(keep) + 1, len(ih))
+    imp = pd.Series([log_loss(ya[ih], q) - log_loss(ya[ih], p[0]) for q in p[1:]], keep)
+    top = list(imp.nlargest(n).index)
+    return fit(Xa[top], ya, Xb[top], yb, Xt[top], seed)
+
+
+def w_rfebag(fit, Xa, ya, Xb, yb, Xt, seed, n=20, bags=5, frac=0.7):
+    """Each member gets its own RFE on a random 70% of the training fold, so members see different feature sets."""
+    pb, pt = 0, 0
+    for i in range(bags):
+        idx = np.random.default_rng(seed + i).choice(len(Xa), int(frac * len(Xa)), replace=False)
+        keep = list(Xa.columns)
+        while len(keep) > n:
+            keep = list(_imp(Xa.iloc[idx][keep], ya[idx], seed + i).nlargest(max(n, len(keep) // 2)).index)
+        b, t = fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed + i)
+        pb, pt = pb + b / bags, pt + t / bags
+    return pb, pt
 
 
 def w_mono(fit, Xa, ya, Xb, yb, Xt, seed, n=8, **kw):
@@ -624,6 +710,78 @@ for n in (20, 30, 50):
 for name, kw in dict(int0=dict(interactions=0), int50=dict(interactions=50), int100=dict(interactions=100), lr005=dict(learning_rate=0.005, max_rounds=6000),
                      bags8=dict(outer_bags=8), leaves2=dict(max_leaves=2), leaves5=dict(max_leaves=5), minleaf10=dict(min_samples_leaf=10), bins64=dict(max_bins=64)).items():
     add(f"e4_t30_{name}", "ebm", wrap=T, **kw)
+
+
+# Wave 5: the net on RFE-selected features now matches CatBoost, so push on selection and architecture there
+R = lambda n=20, **kw: (w_rfe, dict(n=n, **kw))
+for n in (10, 12, 15, 17, 25):
+    add(f"n5_rfe{n}", "nn", wrap=R(n), **PT)
+add("n5_lfc20", "nn", wrap=R(20, kind="LossFunctionChange"), **PT)
+add("n5_lfc30", "nn", wrap=R(30, kind="LossFunctionChange"), **PT)
+add("n5_allnew_rfe20", "nn", groups=ALLNEW, wrap=R(), **PT)
+add("n5_allnew_rfe30", "nn", groups=ALLNEW, wrap=R(30), **PT)
+add("n5_v1_rfe20", "nn", groups="trend,flow,win", wrap=R(), **PT)
+add("n5_raw_rfe20", "nn", raw=True, wrap=R(), **PT)
+for name, kw in dict(small=dict(hidden=(256, 128)), tiny=dict(hidden=(128, 64)), deep=dict(hidden=(256, 256, 256)), wide=dict(hidden=(1024, 512)),
+                     drop1=dict(drop=0.1), drop5=dict(drop=0.5), plr32=dict(plr=32), plr64=dict(plr=64), k32=dict(k=32), lr5e4=dict(lr=5e-4), lr2e3=dict(lr=2e-3),
+                     wd2=dict(wd=1e-2), smooth=dict(smooth=0.02), batch128=dict(batch=128), batch512=dict(batch=512), bag8=dict(nbag=8),
+                     combo=dict(hidden=(256, 128), plr=32, drop=0.4)).items():
+    add(f"n5_r20_{name}", "nn", wrap=R(), **{**PT, **kw})
+for name, kw in dict(ord=ORD, plain={}).items():
+    add(f"c5_{name}_rfe20", wrap=R(), **kw)
+    add(f"c5_{name}_lfc30", wrap=R(30, kind="LossFunctionChange"), **kw)
+add("l5_rfe30", "lgb", wrap=R(30))
+add("e5_lfc30", "ebm", wrap=R(30, kind="LossFunctionChange"))
+add("d5_gam_rfe20", "gam", wrap=R(), C=0.03)
+add("d5_gam_rfe30", "gam", wrap=R(30), C=0.01)
+add("d5_poly_rfe20", "sk", kind="poly", wrap=R(), k=20, C=0.01)
+add("d5_nystroem_rfe20", "sk", kind="nystroem", wrap=R(), k=1500, gamma=0.03, C=1.0)
+add("d5_knn_rfe20", "sk", kind="knn", wrap=R(), n_neighbors=200)
+add("d5_qda_rfe20", "sk", kind="qda", wrap=R())
+add("d5_et_rfe20", "sk", kind="et", wrap=R(), max_features=0.5, n_estimators=400)
+
+
+# Wave 6: the selected features hold no new signal, so try models that combine them differently
+FT = dict(arch="ft", plr=48, k=1, drop=0.1, lr=5e-4, wd=1e-4, nbag=2, epochs=40, patience=6)
+for name, kw in dict(base={}, l2=dict(layers=2), l4=dict(layers=4), d96=dict(plr=96), drop2=dict(drop=0.2)).items():
+    add(f"a6_ft_{name}", "nn", wrap=R(), **{**FT, **kw})
+add("a6_ft_top40", "nn", wrap=R(40), **FT)
+for name, kw in dict(base={}, l2=dict(layers=2), l5=dict(layers=5)).items():
+    add(f"a6_dcn_{name}", "nn", wrap=R(), **{**PT, "arch": "dcn", **kw})
+for name, kw in dict(base={}, l5=dict(layers=5), w256=dict(hidden=(256,))).items():
+    add(f"a6_res_{name}", "nn", wrap=R(), **{**PT, "arch": "res", "layers": 3, **kw})
+for a in (0.3, 0.5, 0.7):
+    add(f"k6_nn_a{a}", "dist", wrap=R(), teacher="cat", alpha=a, **PT)
+add("k6_nn_nnteach", "dist", wrap=R(), teacher="nn", alpha=0.5, **PT)
+add("k6_cat_nnteach", "dist", wrap=R(), teacher="nn", alpha=0.5, student="cat")
+add("p6_perm20", "nn", wrap=(w_perm, dict(n=20)), **PT)
+add("p6_perm30", "nn", wrap=(w_perm, dict(n=30)), **PT)
+add("p6_perm15", "nn", wrap=(w_perm, dict(n=15)), **PT)
+add("p6_rfebag20", "nn", wrap=(w_rfebag, dict(n=20)), **{**PT, "nbag": 1})
+add("p6_rfebag30", "nn", wrap=(w_rfebag, dict(n=30)), **{**PT, "nbag": 1})
+add("p6_rfebag_cat", wrap=(w_rfebag, dict(n=30, bags=5)), **ORD)
+for name, kw in dict(d3=dict(depth=3), d5=dict(depth=5), d6=dict(depth=6), rsm5=dict(rsm=0.5), rsm8=dict(rsm=0.8), rsm1=dict(rsm=1.0), l1=dict(l2_leaf_reg=1), l15=dict(l2_leaf_reg=15), lr015=dict(learning_rate=0.015)).items():
+    add(f"c6_ord_{name}", wrap=R(), **{**ORD, **kw})
+
+
+# Wave 7: distillation is the first idea to clearly beat the plateau, so map it
+for a in (0.0, 0.1, 0.2):
+    add(f"k7_a{a}", "dist", wrap=R(), alpha=a, **PT)
+for n in (30, 50, 100):
+    add(f"k7_r{n}_a0.3", "dist", wrap=R(n), alpha=0.3, **PT)
+add("k7_all_a0.3", "dist", alpha=0.3, **PT)
+for a in (0.2, 0.3, 0.5):
+    add(f"k7_full_a{a}", "dist", rfe=20, alpha=a, **PT)
+add("k7_ord_a0.3", "dist", wrap=R(), alpha=0.3, tkw=ORD, **PT)
+add("k7_nnpt_a0.3", "dist", wrap=R(), teacher="nn", tkw=PT, alpha=0.3, **PT)
+add("k7_ens_a0.3", "dist", wrap=R(), teacher="ens", alpha=0.3, **PT)
+add("k7_bag8_a0.3", "dist", wrap=R(), alpha=0.3, **{**PT, "nbag": 8})
+add("k7_cat_a0.3", "dist", wrap=R(), alpha=0.3, student="cat")
+add("k7_cat_all_a0.3", "dist", alpha=0.3, student="cat")
+add("k7_ft_a0.3", "dist", wrap=R(), alpha=0.3, **FT)
+add("k7_dcn_a0.3", "dist", wrap=R(), alpha=0.3, **{**PT, "arch": "dcn"})
+add("k7_drop1_a0.3", "dist", wrap=R(), alpha=0.3, **{**PT, "drop": 0.1})
+add("k7_lr5e4_a0.3", "dist", wrap=R(), alpha=0.3, **{**PT, "lr": 5e-4})
 
 
 def run_one(name, seed, threads):
