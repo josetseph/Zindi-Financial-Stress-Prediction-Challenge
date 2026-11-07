@@ -413,6 +413,19 @@ def w_rfebag(fit, Xa, ya, Xb, yb, Xt, seed, n=20, bags=5, frac=0.7):
     return pb, pt
 
 
+def w_segrfe(fit, Xa, ya, Xb, yb, Xt, seed, n=12, col="segment"):
+    """RFE separately on each segment's rows, then fit on the union, so a small hard segment gets its own features in."""
+    keep = {col}
+    for v in Xa[col].unique():
+        i = (Xa[col] == v).to_numpy()
+        k = list(Xa.columns)
+        while len(k) > n:
+            k = list(_imp(Xa.loc[i, k], ya[i], seed).nlargest(max(n, len(k) // 2)).index)
+        keep |= set(k)
+    keep = [c for c in Xa if c in keep]
+    return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
+
+
 def w_mono(fit, Xa, ya, Xb, yb, Xt, seed, n=8, **kw):
     """Force the top n features to move risk in one direction, the sign taken from the training fold."""
     from features import INTER_KEYS
@@ -784,6 +797,16 @@ add("k7_drop1_a0.3", "dist", wrap=R(), alpha=0.3, **{**PT, "drop": 0.1})
 add("k7_lr5e4_a0.3", "dist", wrap=R(), alpha=0.3, **{**PT, "lr": 5e-4})
 
 
+# Wave 8: look for new signal with the distilled net, the strongest single model, instead of CatBoost
+D = dict(alpha=0.3, **PT)
+for g in "shape stat cum runway cp arpu cross inter win3 incons zero win2 wsplit rel peer".split():
+    add(f"k8_{g}_r30", "dist", groups=f"{V2},{g}", wrap=R(30), **D)
+add("k8_shape_r20", "dist", groups=f"{V2},shape", wrap=R(20), **D)
+add("k8_raw_r30", "dist", raw=True, wrap=R(30), **D)
+for n in (8, 12, 16):
+    add(f"k8_segrfe{n}", "dist", wrap=(w_segrfe, dict(n=n)), **D)
+
+
 def run_one(name, seed, threads):
     global THREADS
     THREADS = threads
@@ -808,7 +831,7 @@ def run_one(name, seed, threads):
     except Exception as ex:
         traceback.print_exc()
         row = [name, seed, "", "", "", "", folds, int(time.time() - t0), repr(ex)[:150]]
-    with open(OUT, "a", newline="") as f:
+    with open(os.environ.get("EXPLORE_OUT", OUT), "a", newline="") as f:
         csv.writer(f).writerow(row)
     print(row, flush=True)
 
@@ -820,8 +843,13 @@ if __name__ == "__main__":
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--force", action="store_true", help="rerun even if already logged; rows go to logs/forced_results.csv")
     a = ap.parse_args()
-    names = [n for n in E if "all" in a.which or any(n.startswith(w) for w in a.which)]
+    if a.force:
+        OUT = "logs/forced_results.csv"  # keeps the tracked log as the record of the original runs
+        os.environ["EXPLORE_OUT"] = OUT
+        os.makedirs("logs", exist_ok=True)
+    names = [n for n in E if "all" in a.which or any(n == w[:-1] if w.endswith("=") else n.startswith(w) for w in a.which)]
     if a.list:
         print(len(names), names)
         sys.exit()
@@ -829,7 +857,7 @@ if __name__ == "__main__":
         with open(OUT, "w", newline="") as f:
             csv.writer(f).writerow("name seed score logloss auc n_feats folds secs error".split())
     done = {(r["name"], int(r["seed"])) for r in csv.DictReader(open(OUT)) if r["score"]}
-    todo = [n for n in names if (n, a.seed) not in done]
+    todo = [n for n in names if a.force or (n, a.seed) not in done]
     print(f"{len(todo)} to run of {len(names)}", flush=True)
     # A fresh process per experiment: forked workers that reuse OpenMP after torch/LightGBM deadlocked at 0% CPU.
     with ProcessPoolExecutor(a.jobs, mp_context=multiprocessing.get_context("spawn"), max_tasks_per_child=1) as ex:

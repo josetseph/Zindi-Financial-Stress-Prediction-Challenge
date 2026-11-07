@@ -282,10 +282,30 @@ def g_digit(df, out):
         out[f"dg_{c}_frac"], out[f"dg_{c}_int"] = v - np.floor(v), (v == np.floor(v)).astype(int)
 
 
+def g_shape(df, out):
+    """Month-by-month shape the recent-vs-older windows smooth over: when the low and high fell, the longest fall,
+    the biggest one-month drop, the last move and its acceleration. Index 0 is m1, the most recent month."""
+    for c in ["daily_avg_bal"] + [f"{t}_total_value" for t in TXNS]:
+        v = _m(df, c, MONTHS)
+        d = v[:, :-1] - v[:, 1:]  # change into each month from the month before; column 0 is the latest change
+        fall = d < 0
+        run = fall[:, 0].astype(int)
+        cur = run.copy()
+        for j in range(1, d.shape[1]):
+            cur = (cur + 1) * fall[:, j]
+            run = np.maximum(run, cur)
+        out[f"sh2_{c}_argmin"], out[f"sh2_{c}_argmax"] = v.argmin(1), v.argmax(1)
+        out[f"sh2_{c}_fallrun"] = run
+        out[f"sh2_{c}_maxdrop"] = (-d).max(1) / (np.abs(v).max(1) + 1)
+        out[f"sh2_{c}_last"] = d[:, 0] / (np.abs(v[:, 1]) + 1)
+        out[f"sh2_{c}_accel"] = (d[:, 0] - d[:, 1]) / (np.abs(v).mean(1) + 1)
+        out[f"sh2_{c}_peakshare"] = v.max(1) / (np.abs(v).sum(1) + 1)
+
+
 GROUPS = {"trend": g_trend, "flow": g_flow, "win": g_win, "win2": g_win2, "avg": g_avg, "act": g_act,
           "share": g_share, "wsplit": g_wsplit, "rel": g_rel, "peer": g_peer, "stat": g_stat, "cum": g_cum, "runway": g_runway, "cp": g_cp, "arpu": g_arpu,
           "cross": g_cross, "inter": g_inter, "win3": g_win3, "incons": g_incons, "zero": g_zero,
-          "digit": g_digit}  # rel, peer, inter need win before them
+          "digit": g_digit, "shape": g_shape}  # rel, peer, inter need win before them
 
 
 def build(df: pd.DataFrame, groups=DEFAULT, raw=DEFAULT_RAW) -> pd.DataFrame:

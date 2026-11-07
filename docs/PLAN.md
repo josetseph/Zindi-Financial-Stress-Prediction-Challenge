@@ -55,7 +55,14 @@ Do this before anyone tunes anything. The rest of the team relies on its CV sche
 - [x] Clean repro script: `./reproduce.sh` (raw data → both finals, fixed seeds, `uv sync --frozen`, full run reproduced both finals byte-for-byte)
 - [x] README section for the Zindi code review
 - [x] Submitted all three and logged the LB
-- [ ] Tick m50 (`oy4JAeaj`) and m54 (`XSD9WfKT`) as finals on Zindi (Joseph)
+- [x] Superseded by Stage 8: tick m61 (`hGAgX3DF`) and m60 (`ZPhgfRij`) instead
+
+## Stage 8: Exhaustive exploration (Joseph ✅, ADR-0008)
+- [x] `src/explore.py` runner, 8 waves, every run logged in `docs/explore_results.csv`
+- [x] Recipe chosen on seeds 43/44, judged on held-out seeds 45/46 (0.73670)
+- [x] Finals: (A) `m61_blend6_5seed` LB 0.74047, (B) `m60_blend6` LB 0.74073
+- [x] `./reproduce.sh` rebuilds both finals; full run matched byte-for-byte (about 2 h)
+- [ ] Tick m61 (`hGAgX3DF`) and m60 (`ZPhgfRij`) as finals on Zindi (Joseph)
 
 ## Team & ownership
 Joseph reviews every stage before it merges. Rule: nothing merges into `main` without a row in the DECISIONS.md experiment table that he can rerun.
