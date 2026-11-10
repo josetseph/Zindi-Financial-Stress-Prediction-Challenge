@@ -41,7 +41,7 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 
 ## Open questions
 - [x] Exact metric formula → `0.6 + 0.4·AUC − 1.0084·LogLoss`, higher is better (see Competition above).
-- [x] Same customer in several rows? **No.** 0 exact shifted-month matches, 0 duplicate rows, and the fuzzy NN check matches the control (`src/stage1_checks.py`, ADR-0002).
+- [x] Same customer in several rows? **Yes, corrected 2026-11-10.** 10,000 exact profiles, 7 rows each (4 train, 3 test), but labels are almost independent across a profile's rows (sibling AUC 0.5085). Random folds kept, linkage not used in submissions. See ADR-0002.
 - [x] Train/test split random? **Yes.** Adversarial AUC 0.501.
 - [ ] Which of 20% / 30% is the real public LB share?
 

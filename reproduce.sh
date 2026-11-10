@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One command from raw data to our final submissions (Stage 8, ADR-0008). Needs data/Train.csv, Test.csv,
 # SampleSubmission.csv (README -> "Getting the data") and uv. All seeds are fixed, and thread counts are fixed because
-# torch results can depend on them, so reruns should match on the same machine. About 2 h on 8 cores.
+# torch results can depend on them, so reruns should match on the same machine. About 4 h on 8 cores.
 set -euo pipefail
 cd "$(dirname "$0")"
 uv sync --frozen
@@ -22,4 +22,9 @@ uv run python src/seedblend.py m61_blend6_5seed 42,43,44,45,46 c2_ord_rsm_0.5+c2
 # Final B: 6-model blend on seed 42 only. Nested 0.73676, public LB 0.740731
 uv run python src/blend.py m60_blend6 x_c2_ord_rsm_0.5_s42 x_c2_ord_allnew_top150_s42 x_n4_rfe20_s42 x_n4_t30_plr32_s42 x_e4_rfe30_s42 x_n2_k32_s42
 
-echo "Finals: submissions/m61_blend6_5seed.csv and submissions/m60_blend6.csv"
+# Final C: five old members plus EBMs and EBM-taught nets on zero-aware features, per seed, averaged. Held-out seeds 45/46 +0.00144/+0.00127 over m61's recipe, averaged OOF 0.73854
+export N="w_ebm_seg= v_sel30= u_seg= u_plr64="
+printf '%s\n' 42 43 44 45 46 | xargs -P 4 -I{} bash -c 'run $N --seed {} --threads 2'
+uv run python src/seedblend.py m64_blend9_5seed 42,43,44,45,46 c2_ord_rsm_0.5+c2_ord_allnew_top150+a6_ft_l2+n5_r20_plr64+n2_k32+w_ebm_seg+v_sel30+u_seg+u_plr64
+
+echo "Finals: submissions/m64_blend9_5seed.csv, m61_blend6_5seed.csv and m60_blend6.csv"

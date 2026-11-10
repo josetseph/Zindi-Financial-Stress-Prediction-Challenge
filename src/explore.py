@@ -145,7 +145,7 @@ def m_ebm(Xa, ya, Xb, yb, Xt, seed, **over):
 
 
 def m_nn(Xa, ya, Xb, yb, Xt, seed, hidden=(256, 256), drop=0.2, wd=1e-4, lr=1e-3, plr=0, k=1, epochs=60, batch=256,
-         smooth=0.0, mixup=0.0, nbag=3, patience=8, sigma=0.1, arch="mlp", layers=3):
+         smooth=0.0, mixup=0.0, nbag=3, patience=8, sigma=0.1, arch="mlp", layers=3, auc_w=0.0):
     """arch: mlp, res (residual blocks), dcn (DCN-v2 cross layers + deep), ft (FT-Transformer, needs plr = token size).
     Torch MLP on quantile-normal inputs. plr>0: periodic numeric embeddings of that size (PLR). k>1: k parallel
     heads averaged (TabM-style). Early-stops on the validation fold; nbag seeds averaged. CPU, so it stays deterministic."""
@@ -231,7 +231,11 @@ def m_nn(Xa, ya, Xb, yb, Xt, seed, hidden=(256, 256), drop=0.2, wd=1e-4, lr=1e-3
                     j = torch.randperm(len(ix))
                     x, t = lam * x + (1 - lam) * x[j], lam * t + (1 - lam) * t[j]
                 t = t * (1 - smooth) + smooth / 2
-                loss = nn.functional.binary_cross_entropy_with_logits(net(x), t[:, None].expand(-1, k))
+                out = net(x)
+                loss = nn.functional.binary_cross_entropy_with_logits(out, t[:, None].expand(-1, k))
+                if auc_w and 0 < t.sum() < len(t):  # soft pairwise AUC: every positive against every negative in the batch
+                    m_ = out.mean(1)
+                    loss = loss + auc_w * torch.relu(1 - (m_[t > .5][:, None] - m_[t <= .5][None])).mean()
                 opt.zero_grad(); loss.backward(); opt.step(); sch.step()
             ll = log_loss(yb, np.clip(pred(net, B), 1e-6, 1 - 1e-6))
             if ll < best:
@@ -326,13 +330,14 @@ def inner_oof(fit, Xa, ya, Xt_list, seed, folds=4):
 QUICK = dict(iterations=400, learning_rate=0.08, early_stopping_rounds=None)
 
 
-def w_topn(fit, Xa, ya, Xb, yb, Xt, seed, n=150):
-    """Keep the n most important features, by a quick CatBoost on the training fold."""
+def w_topn(fit, Xa, ya, Xb, yb, Xt, seed, n=150, force=""):
+    """Keep the n most important features, by a quick CatBoost on the training fold. force: column prefix always kept."""
     import catboost as cb
     cats = split_cats(Xa)
     m = cb.CatBoostClassifier(**{**CAT, **QUICK}, random_seed=seed, verbose=0, thread_count=THREADS, allow_writing_files=False)
     m.fit(Xa.astype({c: str for c in cats}), ya, cat_features=cats)
     keep = list(pd.Series(m.get_feature_importance(), Xa.columns).nlargest(n).index)
+    keep += [c for c in Xa.columns if force and c.startswith(force) and c not in keep]
     return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
 
 
@@ -359,7 +364,7 @@ def w_rfe(fit, Xa, ya, Xb, yb, Xt, seed, n=30, kind="PredictionValuesChange"):
     return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
 
 
-def m_dist(Xa, ya, Xb, yb, Xt, seed, teacher="cat", alpha=0.5, student="nn", tkw=None, rfe=0, **params):
+def m_dist(Xa, ya, Xb, yb, Xt, seed, teacher="cat", alpha=0.5, student="nn", tkw=None, rfe=0, trans=False, **params):
     """Distillation: train the student on alpha*label + (1-alpha)*teacher's inner-out-of-fold prediction (training rows only).
     teacher "ens" averages CatBoost and the PLR net. rfe>0: the teacher sees all columns, the student only the RFE top rfe."""
     from sklearn.model_selection import StratifiedKFold
@@ -376,6 +381,10 @@ def m_dist(Xa, ya, Xb, yb, Xt, seed, teacher="cat", alpha=0.5, student="nn", tkw
         while len(keep) > rfe:
             keep = list(_imp(Xa[keep], ya, seed).nlargest(max(rfe, len(keep) // 2)).index)
         Xa, Xb, Xt = Xa[keep], Xb[keep], Xt[keep]
+    if trans:  # also fit the unlabelled validation and test rows, on the teacher's prediction alone (uses test features)
+        sb, st = MODELS[teacher](Xa, ya, Xb, yb, Xt, seed, **(tkw or {}))
+        Xa_, t = pd.concat([Xa, Xb, Xt]), np.r_[t, sb, st]
+        return MODELS[student](Xa_, t, Xb, yb, Xt, seed, **params)
     if student == "cat":
         params = {"loss_function": "CrossEntropy", **params}
     return MODELS[student](Xa, t, Xb, yb, Xt, seed, **params)
@@ -453,6 +462,54 @@ def w_baseline(fit, Xa, ya, Xb, yb, Xt, seed, base="gam"):
     """Boost from another model's inner-OOF logit, so trees only learn what it misses."""
     o, (b, t) = inner_oof(lambda *a: MODELS[base](*a), Xa, ya, [Xb, Xt], seed)
     return m_cat(Xa, ya, Xb, yb, Xt, seed, baseline=(logit(o), logit(b), logit(t)))
+
+
+def w_index(fit, Xa, ya, Xb, yb, Xt, seed, C=0.05):
+    """One linear stress index from the scale-free contrasts (inner-OOF logistic regression), added as a feature."""
+    cols = [c for c in Xa if c.startswith(("d_sym_", "d_slr_", "d_h_")) or c.endswith("_lr")]
+    lr = lambda a, ya_, b, yb_, t, s: m_sk(a[cols], ya_, b[cols], yb_, t[cols], s, kind="lr", C=C)
+    o, (b, t) = inner_oof(lr, Xa, ya, [Xb, Xt], seed)
+    add1 = lambda d, v: d.assign(stress_index=logit(v))
+    return fit(add1(Xa, o), ya, add1(Xb, b), yb, add1(Xt, t), seed)
+
+
+def w_shapint(fit, Xa, ya, Xb, yb, Xt, seed, n=30):
+    """Teacher-guided interactions: products of the feature pairs a quick CatBoost on the training fold says interact most."""
+    import catboost as cb
+    cats = split_cats(Xa)
+    m = cb.CatBoostClassifier(**{**CAT, **QUICK}, random_seed=seed, verbose=0, thread_count=THREADS, allow_writing_files=False)
+    pool = cb.Pool(Xa.astype({c: str for c in cats}), ya, cat_features=cats)
+    m.fit(pool)
+    ii = m.get_feature_importance(pool, type="Interaction")
+    pairs = [(Xa.columns[int(i)], Xa.columns[int(j)]) for i, j, _ in ii if Xa.columns[int(i)] not in cats and Xa.columns[int(j)] not in cats][:n]
+    ranks = {c: np.sort(Xa[c].to_numpy(float)) for p in pairs for c in p}
+    r = lambda d, c: np.searchsorted(ranks[c], d[c].to_numpy(float)) / len(Xa) - .5
+    mk = lambda d: d.assign(**{f"ix_{a}__{b}": r(d, a) * r(d, b) for a, b in pairs})
+    return fit(mk(Xa), ya, mk(Xb), yb, mk(Xt), seed)
+
+
+def w_segres(fit, Xa, ya, Xb, yb, Xt, seed, col="segment", iters=300, depth=3):
+    """Shared model, then a small per-segment correction boosted from its inner-OOF logit, so a segment borrows from all rows."""
+    o, (b, t) = inner_oof(fit, Xa, ya, [Xb, Xt], seed)
+    pb, pt = np.array(b), np.array(t)
+    for s in Xa[col].cat.categories:
+        ia, ib, it = (d[col].to_numpy() == s for d in (Xa, Xb, Xt))
+        pb_s, pt_s = m_cat(Xa[ia], ya[ia], Xb[ib], yb[ib], Xt[it], seed, baseline=(logit(o[ia]), logit(b[ib]), logit(t[it])),
+                           iterations=iters, depth=depth, learning_rate=0.02, early_stopping_rounds=None, drop_cats=True)
+        pb[ib], pt[it] = pb_s, pt_s
+    return pb, pt
+
+
+def w_ded(fit, Xa, ya, Xb, yb, Xt, seed, n=20, r=0.98, force=("segment", "arpu", "bal_mean", "d_bal_cv")):
+    """RFE after removing rank clones, then force the columns selection tends to drop back in."""
+    num = Xa.select_dtypes("number")
+    c = np.abs(np.corrcoef(num.rank().to_numpy().T))
+    drop = {num.columns[j] for i in range(c.shape[0]) for j in range(i + 1, c.shape[0]) if c[i, j] > r and num.columns[j] not in force}
+    keep = [x for x in Xa if x not in drop]
+    while len(keep) > n:
+        keep = list(_imp(Xa[keep], ya, seed).nlargest(max(n, len(keep) // 2)).index)
+    keep += [f for f in force if f in Xa and f not in keep]
+    return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
 
 
 def w_dropnoisy(fit, Xa, ya, Xb, yb, Xt, seed, q=0.02):
@@ -539,6 +596,24 @@ def p_unsup(X, Xt, kind="svd", k=20, use_test=False):
         keys = [c for c in num if c.startswith("w_") and c.endswith("_lr")][:30]
         allv = pd.concat([X[keys], Xt[keys]]).rank(pct=True)
         fa, ft = allv.iloc[:len(X)].to_numpy(), allv.iloc[len(X):].to_numpy()
+    elif kind == "dae":  # denoising autoencoder trained on all supplied rows without labels; bottleneck = new features
+        import torch
+        from torch import nn
+        torch.set_num_threads(THREADS)
+        torch.manual_seed(0)
+        F_ = torch.tensor(np.clip(F, -4, 4), dtype=torch.float32)
+        d = F_.shape[1]
+        enc, dec = nn.Sequential(nn.Linear(d, 512), nn.ReLU(), nn.Linear(512, k)), nn.Sequential(nn.ReLU(), nn.Linear(k, 512), nn.ReLU(), nn.Linear(512, d))
+        opt = torch.optim.AdamW([*enc.parameters(), *dec.parameters()], 1e-3, weight_decay=1e-5)
+        for ep in range(40):
+            for ix in torch.randperm(len(F_)).split(512):
+                x = F_[ix]
+                mask = torch.rand_like(x) < 0.25
+                noisy = torch.where(mask, x[torch.randperm(len(x))], x)  # swap noise: masked cells take another row's value
+                loss = nn.functional.mse_loss(dec(enc(noisy)), x)
+                opt.zero_grad(); loss.backward(); opt.step()
+        with torch.no_grad():
+            fa, ft = enc(torch.tensor(np.clip(A, -4, 4), dtype=torch.float32)).numpy(), enc(torch.tensor(np.clip(T, -4, 4), dtype=torch.float32)).numpy()
     names = [f"{kind}_{i}" for i in range(fa.shape[1])]
     return (pd.concat([X, pd.DataFrame(fa, X.index, names)], axis=1), pd.concat([Xt, pd.DataFrame(ft, Xt.index, names)], axis=1))
 
@@ -805,6 +880,141 @@ add("k8_shape_r20", "dist", groups=f"{V2},shape", wrap=R(20), **D)
 add("k8_raw_r30", "dist", raw=True, wrap=R(30), **D)
 for n in (8, 12, 16):
     add(f"k8_segrfe{n}", "dist", wrap=(w_segrfe, dict(n=n)), **D)
+
+
+# Wave 9: the m61 members on 10 folds, so each model trains on 90% of the rows instead of 80%
+M61 = "c2_ord_rsm_0.5 c2_ord_allnew_top150 a6_ft_l2 n5_r20_plr64 n2_k32 e4_t30_lr005".split()
+for n in M61:
+    E[f"t9_{n}"] = {**E[n], "params": {**E[n]["params"], "folds": 10}}
+
+
+# Wave 10: the three strategy reports. z = screens against `parent` or a member; y = the six m61 members with the zero-aware features
+G = f"{V2},dgp"
+add("z_dgp", groups=G)
+add("z_pil", groups=f"{G},pil")
+add("z_cpx", groups=f"{G},cpx")
+add("z_seg", groups=f"{G},seg")
+add("z_all", groups=f"{G},pil,cpx,seg")
+add("z_index", groups=G, wrap=(w_index, {}))
+add("z_shapint", groups=G, wrap=(w_shapint, dict(n=30)))
+add("z_segres", groups=G, wrap=(w_segres, {}))
+add("z_dae32", groups=G, pre=dict(kind="dae", k=32, use_test=True))
+add("z_ord_dgp", groups=G, rsm=0.5, **ORD)
+add("z_nn_auc.1", "nn", groups=G, wrap=R(), auc_w=0.1, **PT)
+add("z_nn_auc.3", "nn", groups=G, wrap=R(), auc_w=0.3, **PT)
+add("z_nn_ded", "nn", groups=G, wrap=(w_ded, {}), **PT)
+add("z_nn_ded30", "nn", groups=G, wrap=(w_ded, dict(n=30)), **PT)
+add("z_nn_dae", "nn", groups=G, wrap=R(), pre=dict(kind="dae", k=32, use_test=True), **PT)
+add("z_ord_ded30", groups=G, wrap=(w_ded, dict(n=29)), **{**ORD, "rsm": 0.5})
+add("z_dist", "dist", groups=G, wrap=R(), alpha=0.3, **PT)
+add("k11_trans_nn", "dist", groups=G, wrap=R(), alpha=0.3, trans=True, **PT)
+add("k11_trans_ord", "dist", groups=G, wrap=R(), alpha=0.3, trans=True, tkw=ORD, **PT)
+add("k11_trans_ft", "dist", groups=G, wrap=R(), alpha=0.3, trans=True, **FT)
+for n in M61:
+    E[f"y_{n}"] = {**E[n], "groups": E[n]["groups"] + ",dgp"}
+
+
+# Wave 11: zero-aware features lifted the EBM most of all, so map that family
+EB = dict(learning_rate=0.005, max_rounds=6000)
+TN = lambda n: (w_topn, dict(n=n))
+for n in (15, 20, 40, 60, 80, 120):
+    add(f"w_ebm_t{n}", "ebm", groups=G, wrap=TN(n), **EB)
+for i in (0, 10, 40, 80):
+    add(f"w_ebm_i{i}", "ebm", groups=G, wrap=TN(30), interactions=i, **EB)
+add("w_ebm_bag8", "ebm", groups=G, wrap=TN(30), outer_bags=8, **EB)
+add("w_ebm_bag16", "ebm", groups=G, wrap=TN(30), outer_bags=16, **EB)
+add("w_ebm_lr002", "ebm", groups=G, wrap=TN(30), learning_rate=0.002, max_rounds=10000)
+for x in ("pil", "seg", "cpx", "pil,cpx,seg"):
+    add(f"w_ebm_{x.replace(',', '')}", "ebm", groups=f"{G},{x}", wrap=TN(30), **EB)
+add("w_ebm_allnew", "ebm", groups=f"{ALLNEW},dgp", wrap=TN(30), **EB)
+add("w_ebm_allnew60", "ebm", groups=f"{ALLNEW},dgp", wrap=TN(60), **EB)
+add("w_cat_on_ebm", groups=G, wrap=(w_baseline, dict(base="ebm")))
+add("w_stack_ebm", groups=G, wrap=(w_stack, dict(base="ebm")))
+add("w_nn_ebmteach", "dist", groups=G, wrap=TN(30), teacher="ebm", tkw=EB, alpha=0.3, **PT)
+add("w_nn_t30", "nn", groups=G, wrap=TN(30), **PT)
+add("w_ft_t30", "nn", groups=G, wrap=TN(30), **FT)
+
+
+def w_ebmsel(fit, Xa, ya, Xb, yb, Xt, seed, n=30, start=100, bags=2, r=0.0):
+    """Keep the n features an additive EBM rates highest, halving down from CatBoost's top `start`.
+    r>0: first drop any feature whose Spearman correlation with a more important one exceeds r."""
+    from interpret.glassbox import ExplainableBoostingClassifier as EBM
+    keep = list(_imp(Xa, ya, seed).nlargest(start).index)
+    if r:
+        num = [c for c in keep if c not in split_cats(Xa)]
+        cc = Xa[num].rank().corr().abs()
+        out = set()
+        for i, c in enumerate(num):
+            if c not in out:
+                out |= {d for d in num[i + 1:] if cc.loc[c, d] > r}
+        keep = [c for c in keep if c not in out]
+    while len(keep) > n:
+        m = EBM(interactions=0, learning_rate=0.03, max_rounds=800, outer_bags=bags, inner_bags=0, n_jobs=THREADS, random_state=seed).fit(Xa[keep], ya)
+        keep = list(pd.Series(m.term_importances(), keep).nlargest(max(n, len(keep) // 2)).index)
+    return fit(Xa[keep], ya, Xb[keep], yb, Xt[keep], seed)
+
+
+# Wave 12: EBM-native selection and the EBM settings never tuned so far.
+for n in (20, 25, 30, 35, 40):
+    add(f"v_sel{n}", "ebm", groups=G, wrap=(w_ebmsel, dict(n=n)), interactions=10, **EB)
+add("v_sel30_all", "ebm", groups=G, wrap=(w_ebmsel, dict(n=30, start=298)), interactions=10, **EB)
+add("v_sel30_new", "ebm", groups=f"{G},pil,cpx,seg", wrap=(w_ebmsel, dict(n=30, start=150)), interactions=10, **EB)
+for k, kw in dict(bin64=dict(max_bins=64), bin512=dict(max_bins=512), bin2048=dict(max_bins=2048), leaf10=dict(min_samples_leaf=10), leaf50=dict(min_samples_leaf=50),
+                  lv2=dict(max_leaves=2), lv4=dict(max_leaves=4), smooth0=dict(smoothing_rounds=0), smooth500=dict(smoothing_rounds=500), hess=dict(min_hessian=0.001), ibin16=dict(max_interaction_bins=16), ibin64=dict(max_interaction_bins=64)).items():
+    add(f"v_{k}", "ebm", groups=G, wrap=TN(30), interactions=10, **EB, **kw)
+
+# Wave 13: nets taught by an EBM.
+TK = {**EB, "interactions": 10}
+D = lambda **kw: {**dict(teacher="ebm", tkw=TK, alpha=0.3), **PT, **kw}
+for a in (0.0, 0.1, 0.5, 0.7):
+    add(f"u_a{a}", "dist", groups=G, wrap=TN(30), **D(alpha=a))
+add("u_i10", "dist", groups=G, wrap=TN(30), **D())
+add("u_seg", "dist", groups=f"{G},seg", wrap=TN(30), **D())
+add("u_t20", "dist", groups=G, wrap=TN(20), **D())
+add("u_t40", "dist", groups=G, wrap=TN(40), **D())
+add("u_plr64", "dist", groups=G, wrap=TN(30), **D(plr=64))
+add("u_k32", "dist", groups=G, wrap=TN(30), **D(k=32))
+add("u_nb6", "dist", groups=G, wrap=TN(30), **D(nbag=6))
+add("u_ft", "dist", groups=G, wrap=TN(30), teacher="ebm", tkw=TK, alpha=0.3, **FT)
+add("u_cat", "dist", groups=G, wrap=TN(30), teacher="ebm", tkw=TK, alpha=0.3, student="cat")
+add("u_trans", "dist", groups=G, wrap=TN(30), trans=True, **D())
+
+# Wave 14: remove near-duplicates before EBM selection, so clones of the balance signal stop crowding out other channels.
+for r in (0.99, 0.95, 0.9):
+    for n in (15, 20, 25, 30):
+        add(f"t_r{r}_n{n}", "ebm", groups=G, wrap=(w_ebmsel, dict(n=n, r=r)), interactions=10, **EB)
+
+# Wave 15: taught nets on the EBM-selected features.
+SEL = (w_ebmsel, dict(n=30))
+add("s_sel", "dist", groups=G, wrap=SEL, **D())
+add("s_segsel", "dist", groups=f"{G},seg", wrap=SEL, **D())
+add("s_segsel_a1", "dist", groups=f"{G},seg", wrap=SEL, **D(alpha=0.1))
+add("s_ebm_segsel", "ebm", groups=f"{G},seg", wrap=SEL, interactions=10, **EB)
+
+# Wave 16: stronger teachers and combined student settings.
+MODELS["ebmsel"] = lambda Xa, ya, Xb, yb, Xt, seed, **kw: w_ebmsel(lambda *a: m_ebm(*a, **kw), Xa, ya, Xb, yb, Xt, seed, n=30)
+SG = f"{G},seg"
+add("r_plr64", "dist", groups=SG, wrap=TN(30), **D(plr=64))
+add("r_nb6", "dist", groups=SG, wrap=TN(30), **D(nbag=6))
+add("r_a0.1", "dist", groups=SG, wrap=TN(30), **D(alpha=0.1))
+add("r_t40", "dist", groups=SG, wrap=TN(40), **D())
+add("r_trans", "dist", groups=SG, wrap=TN(30), trans=True, **D())
+add("r_ft", "dist", groups=SG, wrap=TN(30), teacher="ebm", tkw=TK, alpha=0.3, **FT)
+add("r_bag16", "dist", groups=SG, wrap=TN(30), **D(tkw={**TK, "outer_bags": 16}))
+add("r_selteach", "dist", groups=SG, rfe=30, **D(teacher="ebmsel"))
+
+# Wave 17: curve-derived hinge terms, as inputs to EBM, CatBoost and taught nets.
+EI = dict(interactions=10, **EB)
+HG, HL = f"{SG},hs", f"{SG},hl"
+add("q_hs_only", "ebm", groups="hs", **EI)
+add("q_ebm_hs30", "ebm", groups=HG, wrap=TN(30), **EI)
+add("q_ebm_hs40", "ebm", groups=HG, wrap=TN(40), **EI)
+add("q_ebm_hl30", "ebm", groups=HL, wrap=TN(30), **EI)
+add("q_ebm_force", "ebm", groups=HG, wrap=(w_topn, dict(n=30, force="h_")), **EI)
+add("q_cat_hs", groups=HG)
+add("q_u_hs", "dist", groups=HG, wrap=TN(30), **D())
+add("q_u_force", "dist", groups=HG, wrap=(w_topn, dict(n=30, force="h_")), **D())
+add("q_u_hl", "dist", groups=HL, wrap=TN(30), **D())
 
 
 def run_one(name, seed, threads):

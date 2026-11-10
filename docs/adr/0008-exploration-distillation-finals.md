@@ -43,3 +43,31 @@ After Stage 7 our best was `m54_blend` (CV 0.73421, LB 0.73877), and the top 4 p
 `./reproduce.sh` goes from raw CSVs to both finals. It uses `explore.py --force`, which writes to `logs/forced_results.csv` so the tracked log stays as the record of the original runs. Thread counts are pinned because torch results can depend on them.
 
 Verified 2026-11-07: a full run took about 2 h on 8 cores and reproduced both finals and all 33 member prediction files byte-for-byte, compared against the files actually submitted. Same machine and existing environment; not tested on another machine or a fresh clone.
+
+## Update 2026-11-10: zero-aware features and EBM teachers (waves 10-15)
+- `g_dgp` makes contrasts well-behaved when a window is zero. It lifted EBM on the top 30 features from 0.73375 to 0.73599 (seed 42), far more than any other model.
+- EBM without interactions scores 0.73586, so the signal is largely additive.
+- A PLR net trained on 0.3 x label + 0.7 x an EBM teacher's inner-fold prediction scores 0.73693 alone, and 0.73730 with `seg` features, above the old six-model blend (0.73695). Same-seed runs are in `docs/explore_results.csv`.
+- Final C (`m64_blend9_5seed`): five m61 members, `w_ebm_seg`, `v_sel30`, `u_seg`, `u_plr64`. Picked on seed 42, then blend gain over m61's recipe was +0.00183, +0.00123, +0.00144, +0.00127 on seeds 43-46, with 45 and 46 untouched.
+- No gain: RealMLP, TabM, TabICL and TabPFN (fold 0 blend change within about 0.0002), deduplicating features before selection (worse), DAE and contrastive additions once EBM members are in, calibration variants, segment and dynamic blend weights, per-position quotas.
+- m64 public LB 0.741806, +0.00133 over m61, against a CV gain of +0.00127. `reproduce.sh` rebuilt m60, m61 and m64 byte-for-byte.
+- Wave 16 (stronger teachers, combined student settings): best single `r_trans` 0.73780, but the best addition to m64's blend was only +0.00008 on seed 42, below the +0.001 bar. Not adopted. More distillation variants on these features look exhausted.
+- Wave 17 (`hs`, `hl` groups): terms picked by greedy logistic selection from a 1,940-term hinge library read off the EBM curves. Nearly all strong terms compare months 1-3 with months 4-6. 60 terms alone reach 0.72426 in logistic regression, so a simple formula does not explain the label. As inputs, `q_u_hs` is the best single model at 0.73795, but the best addition to m64's blend was +0.00024 on seed 42, below the +0.001 bar. Not adopted.
+
+### Ideas tested in the Stage 9 strategy review, no usable gain
+| Idea | Result (seed 42 unless noted) |
+|---|---|
+| Customer and wave features | Not used: DQ risk, and direct tests showed no benefit |
+| "Memorization proof" from sibling labels | Not significant (z = -1.15) |
+| Segment-conditioned blend, tail floor | -0.0002 to -0.0003, and no change |
+| TabPFN v2, RealMLP, TabICL, TabM | Fold 0 blend change within 0.0002; TabR could not run (missing dependency) |
+| Per-wave prior alignment | +0.00002 to +0.00003, noise |
+| Composite-metric blending | 0.73670 against 0.73676 |
+| Hard-positive audit | 650 rows cause 22.5% of the loss but look like noise; new LGBM AUC on them is below m60's |
+| DeepSets on profiles | 0.7202 against 0.72188 |
+| Contrastive profile embedding | +0.00036 on CatBoost alone, not in the final |
+| Denoising autoencoder | 0.73463 against 0.73426; +0.00017 on the old blend, about 0 on the new |
+| Pairwise AUC loss | 0.7339, no better than parent |
+| Change-point features | 0.73425, no gain |
+| Dynamic uncertainty blend | -0.00004 to -0.0001 |
+| Calibration variants | At or below uncalibrated |
