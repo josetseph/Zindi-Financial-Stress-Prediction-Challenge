@@ -62,6 +62,10 @@ Verified 2026-11-07: a full run took about 2 h on 8 cores and reproduced both fi
 | "Memorization proof" from sibling labels | Not significant (z = -1.15) |
 | Segment-conditioned blend, tail floor | -0.0002 to -0.0003, and no change |
 | TabPFN v2, RealMLP, TabICL, TabM, TabR | Fold 0 blend change within 0.0002 (TabR: 0.73549 alone, -0.00004 on m64's recipe) |
+| Sibling-relative features (row vs same-profile rows) | LightGBM 0.73245 against 0.73286 |
+| Residual scans of m64 (single features, category x feature) | No miscalibration beyond a calibrated null |
+| Boosting from m64 on all features / 228 targeted features | -0.00003 to -0.00015 |
+| Blind scan of 154k feature pairs | Within the null; the apparent +0.0019 was a selection leak (-0.006 nested) |
 | Per-wave prior alignment | +0.00002 to +0.00003, noise |
 | Composite-metric blending | 0.73670 against 0.73676 |
 | Hard-positive audit | 650 rows cause 22.5% of the loss but look like noise; new LGBM AUC on them is below m60's |
