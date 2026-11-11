@@ -1016,6 +1016,13 @@ add("q_u_hs", "dist", groups=HG, wrap=TN(30), **D())
 add("q_u_force", "dist", groups=HG, wrap=(w_topn, dict(n=30, force="h_")), **D())
 add("q_u_hl", "dist", groups=HL, wrap=TN(30), **D())
 
+# Wave 18: second-generation teaching, the teacher is itself a taught net.
+FORCE = (w_topn, dict(n=30, force="h_"))
+add("p_g2", "dist", groups=HG, wrap=FORCE, teacher="dist", tkw=D(), alpha=0.3, **PT)
+add("p_g2_a1", "dist", groups=HG, wrap=FORCE, teacher="dist", tkw=D(), alpha=0.1, **PT)
+add("p_g2_hs", "dist", groups=HG, wrap=TN(30), teacher="dist", tkw=D(), alpha=0.3, **PT)
+add("p_g2_plr64", "dist", groups=HG, wrap=FORCE, teacher="dist", tkw=D(), alpha=0.3, **{**PT, "plr": 64})
+
 
 def run_one(name, seed, threads):
     global THREADS

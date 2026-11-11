@@ -54,6 +54,7 @@ Append-only and newest first. Every experiment gets a row in the table below, **
 | 2026-11-10 | josetseph | m64_blend9_5seed | m61 recipe with the EBM swapped for `w_ebm_seg`, plus `v_sel30` (EBM on EBM-selected features) and EBM-taught nets `u_seg`, `u_plr64`, on zero-aware features; seeds 42-46. Held-out seeds 45/46 +0.00144/+0.00127 over m61's recipe; averaged OOF **0.73854** | 0.22823 | 0.92170 | 0.741805625 (`EzDP2nNP`, LL 0.225767, AUC 0.923674) | ✅ best LB |
 | 2026-11-10 | josetseph | Stage 9 wave 16 (`r_` runs) | Stronger EBM teachers and combined student settings. Best single 0.73780 (`r_trans`), best addition to m64's blend +0.00008 on seed 42 | – | – | – | ❌ below the +0.001 bar |
 | 2026-11-10 | josetseph | Stage 9 wave 17 (`q_` runs) | Hinge-library terms read off the EBM curves, as inputs to EBM, CatBoost and taught nets. Best single 0.73795 (`q_u_hs`), best addition to m64's blend +0.00024 on seed 42 | – | – | – | ❌ below the +0.001 bar |
+| 2026-11-10 | josetseph | Stage 9 wave 18 (`p_g2`), TabR | Second-generation teaching stopped after fold 0 (no clear gain, ~13 h). TabR fold 0 0.73549, -0.00004 on m64's recipe | – | – | – | ❌ |
 
 ## Decisions
 Decisions are recorded as ADRs (Architecture Decision Records), one file per topic, in [`docs/adr/`](adr/README.md). Copy [`adr/template.md`](adr/template.md) to add one, or update an existing ADR if the decision belongs to its topic.

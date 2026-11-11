@@ -53,6 +53,7 @@ Verified 2026-11-07: a full run took about 2 h on 8 cores and reproduced both fi
 - m64 public LB 0.741806, +0.00133 over m61, against a CV gain of +0.00127. `reproduce.sh` rebuilt m60, m61 and m64 byte-for-byte.
 - Wave 16 (stronger teachers, combined student settings): best single `r_trans` 0.73780, but the best addition to m64's blend was only +0.00008 on seed 42, below the +0.001 bar. Not adopted. More distillation variants on these features look exhausted.
 - Wave 17 (`hs`, `hl` groups): terms picked by greedy logistic selection from a 1,940-term hinge library read off the EBM curves. Nearly all strong terms compare months 1-3 with months 4-6. 60 terms alone reach 0.72426 in logistic regression, so a simple formula does not explain the label. As inputs, `q_u_hs` is the best single model at 0.73795, but the best addition to m64's blend was +0.00024 on seed 42, below the +0.001 bar. Not adopted.
+- Wave 18 (`p_g2` runs): a net taught by an EBM-taught net. Stopped after one fold (0.74722 against 0.74701 and 0.74739 for its first-generation parents on that fold), since the full wave would have taken about 13 hours.
 
 ### Ideas tested in the Stage 9 strategy review, no usable gain
 | Idea | Result (seed 42 unless noted) |
@@ -60,7 +61,7 @@ Verified 2026-11-07: a full run took about 2 h on 8 cores and reproduced both fi
 | Customer and wave features | Not used: DQ risk, and direct tests showed no benefit |
 | "Memorization proof" from sibling labels | Not significant (z = -1.15) |
 | Segment-conditioned blend, tail floor | -0.0002 to -0.0003, and no change |
-| TabPFN v2, RealMLP, TabICL, TabM | Fold 0 blend change within 0.0002; TabR could not run (missing dependency) |
+| TabPFN v2, RealMLP, TabICL, TabM, TabR | Fold 0 blend change within 0.0002 (TabR: 0.73549 alone, -0.00004 on m64's recipe) |
 | Per-wave prior alignment | +0.00002 to +0.00003, noise |
 | Composite-metric blending | 0.73670 against 0.73676 |
 | Hard-positive audit | 650 rows cause 22.5% of the loss but look like noise; new LGBM AUC on them is below m60's |
