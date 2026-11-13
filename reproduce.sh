@@ -31,4 +31,7 @@ uv run python src/seedblend.py m64_blend9_5seed 42,43,44,45,46 c2_ord_rsm_0.5+c2
 printf '%s\n' 47 48 49 50 51 | xargs -P 4 -I{} bash -c 'run c2_ord_rsm_0.5= c2_ord_allnew_top150= a6_ft_l2= n2_k32= n5_r20_plr64= $N --seed {} --threads 2'
 uv run python src/seedblend.py m65_blend9_10seed 42,43,44,45,46,47,48,49,50,51 c2_ord_rsm_0.5+c2_ord_allnew_top150+a6_ft_l2+n5_r20_plr64+n2_k32+w_ebm_seg+v_sel30+u_seg+u_plr64
 
-echo "Finals: submissions/m65_blend9_10seed.csv, m64_blend9_5seed.csv, m61_blend6_5seed.csv and m60_blend6.csv"
+# Final E (ADR-0009): structural 7-factor probit, seconds to run. OOF 0.74008
+uv run python src/structural.py
+
+echo "Finals: submissions/m66_probit7.csv, m65_blend9_10seed.csv, m64_blend9_5seed.csv, m61_blend6_5seed.csv and m60_blend6.csv"
