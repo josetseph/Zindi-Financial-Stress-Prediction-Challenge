@@ -1,7 +1,9 @@
 """Structural model (ADR-0009): 7 hand-built risk factors -> probit, weights fitted by us on train.
 Factor ideas learned from the public September-edition 2nd-place write-up; code and weights are ours.
 No snapshot/row-position features, no post-processing. Caps and z-stats come from train rows only.
-Writes submissions/m66_probit7.csv and _oof.npy."""
+Writes submissions/m66_probit7.csv (fitted weights) or, with --fixed, m67_probit7_fixed.csv: weights rounded to
+the integers our fit gives (5,3,3,2,4,2,1)/20 and noise sd 0.35 (our fitted scale 2.858 = 1/0.35); only the intercept is fitted."""
+import sys
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
@@ -26,7 +28,15 @@ def factors(d):
                      ratio(rec(out), rec(inc)), bal.std(1), 1 - d.x_90_d_activity_rate.to_numpy(float)], 1)
 
 
+FIXED = "--fixed" in sys.argv
+W = np.array([5, 3, 3, 2, 4, 2, 1]) / 20 / 0.35
+
+
 def fit(Z, y):
+    if FIXED:
+        e = Z @ W
+        c = minimize(lambda c: -np.sum(y * norm.logcdf(e + c) + (1 - y) * norm.logcdf(-e - c)), [-1.0]).x
+        return np.r_[W, c]
     nll = lambda w: -np.sum(y * norm.logcdf(Z @ w[:-1] + w[-1]) + (1 - y) * norm.logcdf(-(Z @ w[:-1] + w[-1])))
     return minimize(nll, np.r_[np.zeros(Z.shape[1]), -1.0], method="L-BFGS-B").x
 
@@ -44,6 +54,7 @@ if __name__ == "__main__":
         w = fit(Ztr[a], y[a])
         oof[b] = norm.cdf(Ztr[b] @ w[:-1] + w[-1])
     w = fit(Ztr, y)
-    print(f"OOF m66_probit7: score={score(log_loss(y, oof), roc_auc_score(y, oof)):.5f} weights={w.round(4)}")
-    np.save("submissions/m66_probit7_oof.npy", oof)
-    pd.DataFrame({"ID": te.ID, "Target": norm.cdf(Zte @ w[:-1] + w[-1])}).to_csv("submissions/m66_probit7.csv", index=False)
+    run = "m67_probit7_fixed" if FIXED else "m66_probit7"
+    print(f"OOF {run}: score={score(log_loss(y, oof), roc_auc_score(y, oof)):.5f} weights={w.round(4)}")
+    np.save(f"submissions/{run}_oof.npy", oof)
+    pd.DataFrame({"ID": te.ID, "Target": norm.cdf(Zte @ w[:-1] + w[-1])}).to_csv(f"submissions/{run}.csv", index=False)

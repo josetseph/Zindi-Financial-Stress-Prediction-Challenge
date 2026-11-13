@@ -33,5 +33,6 @@ uv run python src/seedblend.py m65_blend9_10seed 42,43,44,45,46,47,48,49,50,51 c
 
 # Final E (ADR-0009): structural 7-factor probit, seconds to run. OOF 0.74008
 uv run python src/structural.py
+uv run python src/structural.py --fixed   # m67: integer weights, sd 0.35. OOF 0.74024
 
-echo "Finals: submissions/m66_probit7.csv, m65_blend9_10seed.csv, m64_blend9_5seed.csv, m61_blend6_5seed.csv and m60_blend6.csv"
+echo "Finals: submissions/m67_probit7_fixed.csv, m66_probit7.csv, m65_blend9_10seed.csv, m64_blend9_5seed.csv, m61_blend6_5seed.csv and m60_blend6.csv"
