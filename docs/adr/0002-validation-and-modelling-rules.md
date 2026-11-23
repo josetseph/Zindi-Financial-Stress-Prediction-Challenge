@@ -6,7 +6,7 @@
 
 ## Context
 The positive rate is 15%. 60% of the score is logloss, which rewards honest (calibrated) probabilities. Stage 1 checked whether a plain stratified K-fold is honest for this data (`src/stage1_checks.py`):
-- **Repeat customers: none found.** 0 exact shifted-month matches (row B's m2..m6 = row A's m1..m5) across train + test, and 0 duplicate rows. A fuzzy nearest-neighbour check found shifted matches no closer than an unshifted control (median distance 27.9 vs 27.9, 0% near-matches). So there's no need for GroupKFold.
+- **Repeat customers: the original check was wrong (corrected 2026-11-10).** It looked for shifted months and found none, but the same customer profile does recur: 10,000 profiles appear 7 times each, 4 in train and 3 in test, matched exactly on `arpu age gender region smartphone segment earning_pattern x_90_d_activity_rate`. Monthly values within a profile do not line up over time, and labels are nearly independent across a profile's rows (sibling AUC 0.5085). One-row-per-customer folds scored 0.73414 against 0.73525 for random folds in a single-seed LightGBM check, so we kept random stratified folds. Customer linkage is not used in submissions.
 - **Train/test split: random.** Adversarial validation AUC is 0.501, with no drifting features.
 - **Seed noise** (baseline_lgb, 5-fold, seeds 42/43/44): score 0.71399 / 0.71500 / 0.71471. Mean 0.71457, std 0.0005, range 0.001.
 - **10-fold** (seed 42): score 0.71645, +0.0025 over 5-fold, because each fold's model trains on more data. That reflects the scheme, not the model, so 5-fold and 10-fold numbers are **not comparable**.

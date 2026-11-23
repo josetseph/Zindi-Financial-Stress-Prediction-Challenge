@@ -12,7 +12,7 @@ def dense(Xa, Xb, Xt, seed):
     num = [c for c in Xa.columns if c not in cats]
     qt = QuantileTransformer(n_quantiles=1000, output_distribution="normal", subsample=10**9, random_state=seed).fit(Xa[num])
     def f(d):
-        return np.hstack([qt.transform(d[num]), pd.get_dummies(d[cats]).to_numpy(float)])
+        return np.hstack([qt.transform(d[num])] + ([pd.get_dummies(d[cats]).to_numpy(float)] if cats else []))
     return f(Xa), f(Xb), f(Xt)
 
 

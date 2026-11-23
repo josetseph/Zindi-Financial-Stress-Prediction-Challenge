@@ -18,4 +18,5 @@ One file per decision. ADRs are never deleted: when a decision changes, write a 
 | [0004](0004-feature-set-v1.md) | Feature set v1 (recent-vs-older windows) | Accepted | 2026-10-26 |
 | [0005](0005-model-choice.md) | Model choice | Accepted | 2026-11-03 |
 | [0006](0006-calibration.md) | Calibration | Accepted | 2026-11-03 |
+| [0008](0008-exploration-distillation-finals.md) | Exhaustive exploration, blend finals | Accepted | 2026-11-07 |
 | [0007](0007-ensembling-and-finals.md) | Feature set v2, ensembling, finals | Accepted | 2026-11-04 |

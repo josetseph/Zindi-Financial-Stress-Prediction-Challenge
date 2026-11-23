@@ -41,11 +41,16 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 
 ## Open questions
 - [x] Exact metric formula → `0.6 + 0.4·AUC − 1.0084·LogLoss`, higher is better (see Competition above).
-- [x] Same customer in several rows? **No.** 0 exact shifted-month matches, 0 duplicate rows, and the fuzzy NN check matches the control (`src/stage1_checks.py`, ADR-0002).
+- [x] Same customer in several rows? **Yes, corrected 2026-11-10.** 10,000 exact profiles, 7 rows each (4 train, 3 test), but labels are almost independent across a profile's rows (sibling AUC 0.5085). Random folds kept, linkage not used in submissions. See ADR-0002.
 - [x] Train/test split random? **Yes.** Adversarial AUC 0.501.
 - [ ] Which of 20% / 30% is the real public LB share?
 
 ## Learnings (from experiments)
+- 2026-11-07: **A single public LB score is noisy.** Subsampling our OOFs to a 20-30% public share moves one file's score by +-0.0046-0.0074, but two near-identical files differ by only +-0.0004-0.0005. Compare files on the LB; don't read much into one absolute score.
+- 2026-11-07: **Selection inside the fold is what makes neural nets competitive here.** On RFE-20 the net goes 0.729 -> 0.7344, level with CatBoost. 14 of the 20 features are picked in all 5 folds: balance decline, falling inflows, rising out/in ratio, withdrawal and paybill trends.
+- 2026-11-07: **Distillation gives the best single model (about 0.7357 on 5 seeds) but adds nothing to the blend.** Stronger teachers don't help. It only helps nets; CatBoost as student gains nothing.
+- 2026-11-07: **The blend is the ceiling so far: about 0.737 CV.** New feature groups, shape features, stacking and residual boosting all found nothing more. HVC customers are the weak spot (AUC 0.875 vs about 0.92).
+- 2026-11-07: CatBoost's `bagging_temperature`, `min_data_in_leaf` and MVS sampling have no effect with our tuned parameters: they give exactly the parent's score.
 - 2026-11-03: **CatBoost (depth 4) with 5-seed bagging is the best single model: 0.73348** (+0.0035 over feat_v1). Shallow trees beat deep ones, and LGBM tuning picked 5 leaves.
 - 2026-11-03: **GBMs are already calibrated.** Platt/beta/temperature ≤ +0.0001, isotonic hurts. Tree models are 0.99 correlated, so stacking with XGB/MLP/LR adds ≤ +0.0001.
 - 2026-10-27: **The CV gain holds on the LB.** feat_v1 LB 0.73543 vs CV 0.72995 (gap +0.0055). Baseline LB 0.72033 vs CV 0.71399 (gap +0.0063). LB gain +0.0151 vs CV gain +0.0160. The gap is stable, so keep trusting CV.
