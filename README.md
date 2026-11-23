@@ -28,11 +28,24 @@ uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF log
 | Germain | Stages 6–7 ([ADR-0007](docs/adr/0007-ensembling-and-finals.md)), done by Joseph ✅ |
 
 ## Reproducing our final submissions (Zindi code review)
-Put the Zindi CSVs in `data/`, then run `./reproduce.sh` (about 2 h on 8 cores). It runs `uv sync --frozen` (Python 3.12, locked packages) and every model with fixed seeds and thread counts, and writes the two final submissions:
-- `submissions/m61_blend6_5seed.csv`: six-model blend (2 CatBoost, FT-Transformer, 2 neural nets, EBM), averaged over 5 CV seeds
-- `submissions/m60_blend6.csv`: six-model blend on one CV seed
+Put `Train.csv` and `Test.csv` in `data/`, then run `./reproduce.sh` (seconds, any machine). It runs `uv sync --frozen` (Python 3.12, locked packages) and writes the two finals, byte-identical to what we submitted:
 
-Only the provided data and open-source libraries are used. Predictions are raw probabilities, never rounded. Rationale: [ADR-0008](docs/adr/0008-exploration-distillation-finals.md).
+| File | Zindi submission | Public LB | Train OOF |
+|---|---|---|---|
+| `submissions/m69_probit7_snap15.csv` | BBT42gzf | 0.744516 | 0.74048 |
+| `submissions/m68_probit7_test15.csv` | YeQaFr6P | 0.744426 | 0.74034 |
+
+Both come from `src/structural.py` (about 90 lines, numpy/scipy/pandas). There is no training randomness: the weights are fixed integers and the only fitted quantity is an intercept, so no seed is involved (the CV split for the OOF score uses `random_state=42`).
+
+**Method** ([ADR-0009](docs/adr/0009-structural-probit.md)):
+1. Seven risk factors per row: balance drop and income drop (months 1-3 vs 4-6), withdrawal and bill-payment ratios (recent vs older), recent outflow/inflow, balance volatility, inactivity (1 - 90-day activity rate).
+2. Each factor is capped at its 99% quantile over all 70k train+test rows, then z-scored.
+3. Score S = (5, 3, 3, 2, 4, 2, 1)/20 · z; prediction = Φ((S + c)/0.35). The weights and the 0.35 noise scale are the values our own probit fit gives on train, rounded.
+4. The intercept c gives a 15% mean prediction (every train month has exactly 15% positives): one c for the whole test file in m68; in m69, z-scores and c are computed within each monthly snapshot, taken from row order (each customer is 4 contiguous train rows, then 3 test rows).
+
+No test labels, no external data, no AutoML; outputs are raw probabilities (no thresholding or rounding). The factor ideas come from a public write-up of the September edition of this challenge (credited in ADR-0009); the code and weights are ours. A full ablation of every step (`src/ablate.py`, Stage 11 in [DECISIONS](docs/DECISIONS.md)) found no variant that beats m69.
+
+`./reproduce.sh --all` also rebuilds every earlier final (Stages 6-10 model blends, about 8 h on 8 cores, fixed seeds; [ADR-0008](docs/adr/0008-exploration-distillation-finals.md)).
 
 ## Docs (keep these updated)
 - `docs/PLAN.md`: stages and the experiment checklist
@@ -42,6 +55,7 @@ Only the provided data and open-source libraries are used. Predictions are raw p
 - `docs/KNOWLEDGE.md`: verified facts about the competition, data and metric, plus open questions
 
 ## Code layout
+- `src/structural.py`: **the finals** (`--m69`, `--m68`); `src/ablate.py`: shared ablation harness around m69
 - `src/features.py`: `build(df)` → feature frame (shared by all models)
 - `src/cv.py`: `load()`, `score()`, `run_cv(fit_predict, run, ...)`. **Every model script uses `run_cv`** so OOFs share folds and can be blended
 - `src/train.py`: LightGBM, tuned (template for new model scripts). `train_cat.py` (**best**: run with `--bag 5`, `--full` adds a full-train refit), `train_xgb.py`, `train_lr.py`, `train_mlp.py`, `train_gam.py`
