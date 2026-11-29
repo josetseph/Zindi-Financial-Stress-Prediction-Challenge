@@ -79,8 +79,8 @@ All processing is in `solution.py`; nothing was prepared by hand or in another p
 | Measure | Score |
 |---|---|
 | Train 5-fold OOF | 0.74048 (log loss 0.22670, AUC 0.92270) |
-| Public leaderboard | 0.744516108 |
-| Private leaderboard | **[fill in from the leaderboard]** (rank #6) |
+| Public leaderboard | 0.744516108 (log loss 0.223711, AUC 0.925267) |
+| Private leaderboard | **0.735737736** (log loss 0.230235, AUC 0.919769), rank #6 |
 
 For comparison, our best machine-learning blend (CatBoost, FT-Transformer, neural nets and EBMs, averaged over 10 CV seeds) scored 0.73859 OOF and 0.741801 public.
 
