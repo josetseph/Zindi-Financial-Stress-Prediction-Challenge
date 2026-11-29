@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
-# One command from raw data to our final submissions (Stage 8, ADR-0008). Needs data/Train.csv, Test.csv,
-# SampleSubmission.csv (README -> "Getting the data") and uv. All seeds are fixed, and thread counts are fixed because
-# torch results can depend on them, so reruns should match on the same machine. About 8 h on 8 cores.
+# One command from raw data to our two final submissions (ADR-0009). Needs data/Train.csv and data/Test.csv
+# (README -> "Getting the data") and uv. The finals are deterministic (no training randomness) and take seconds:
+#   submissions/m69_probit7_snap15.csv  (public 0.744516, Zindi id BBT42gzf)
+#   submissions/m68_probit7_test15.csv  (public 0.744426, Zindi id YeQaFr6P)
+# ./reproduce.sh --all also rebuilds every earlier final (Stages 6-10 blends): about 8 h on 8 cores, fixed seeds and
+# thread counts because torch results can depend on them.
 set -euo pipefail
 cd "$(dirname "$0")"
 uv sync --frozen
 mkdir -p submissions logs
+uv run python src/structural.py --m69     # per-snapshot z and 15% intercept. OOF 0.74048
+uv run python src/structural.py --m68     # all-row caps/z, one 15% test intercept, no row order
+echo "Finals: submissions/m69_probit7_snap15.csv + submissions/m68_probit7_test15.csv"
+[[ "${1:-}" == "--all" ]] || exit 0
+
 run() { uv run python src/explore.py "$@" --force --jobs 1 >> "logs/reproduce.log" 2>&1; }
 M="c2_ord_rsm_0.5= c2_ord_allnew_top150= a6_ft_l2= n2_k32= e4_t30_lr005="
 
@@ -34,7 +42,5 @@ uv run python src/seedblend.py m65_blend9_10seed 42,43,44,45,46,47,48,49,50,51 c
 # Final E (ADR-0009): structural 7-factor probit, seconds to run. OOF 0.74008
 uv run python src/structural.py
 uv run python src/structural.py --fixed   # m67: integer weights, sd 0.35. OOF 0.74024
-uv run python src/structural.py --m68     # m67 + all-row caps/z + 15% test mean. Public 0.744426
-uv run python src/structural.py --m69     # m68 + per-snapshot z and 15% intercept (row order). OOF 0.74048, public 0.744516
 
-echo "Finals: submissions/m69_probit7_snap15.csv + m68_probit7_test15.csv. Earlier: m67_probit7_fixed.csv, m66_probit7.csv, m65_blend9_10seed.csv, m64_blend9_5seed.csv, m61_blend6_5seed.csv and m60_blend6.csv"
+echo "Earlier finals: m67_probit7_fixed.csv, m66_probit7.csv, m65_blend9_10seed.csv, m64_blend9_5seed.csv, m61_blend6_5seed.csv and m60_blend6.csv"
