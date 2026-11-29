@@ -7,7 +7,7 @@ Solution for submission **BBT42gzf** (`m69_probe_fullsept.csv`, submitted 22 Nov
 pip install -r requirements.txt          # Python 3.12; numpy, pandas, scipy, scikit-learn only
 python solution.py --data <folder with Train.csv and Test.csv> --out m69_probe_fullsept.csv
 ```
-The script prints the train validation score and writes the submission. On our machine the output is byte-identical to the file we submitted.
+The script prints the train validation score and writes the submission. On our machine every prediction matches the submitted file to within 1e-15 (floating-point rounding only), so the score is identical. Reruns are byte-identical to each other, including in a fresh environment built from `requirements.txt`.
 
 | Item | Value |
 |---|---|
@@ -59,7 +59,8 @@ Target = Φ(index + c)     raw probability, written to the submission CSV
 | 6 | Balance volatility | standard deviation of the six monthly average balances |
 | 7 | Inactivity | 1 − `x_90_d_activity_rate` |
 
-  Each factor is capped at its 99th percentile, computed over the features of all 70,000 rows, which tames the heavy right tails of the ratios. Each factor is then standardised within its snapshot.
+Each factor is capped at its 99th percentile, computed over the features of all 70,000 rows, which tames the heavy right tails of the ratios. Each factor is then standardised within its snapshot.
+
 - **Snapshots:** every customer appears seven times, as four consecutive rows in `Train.csv` followed by three consecutive rows in `Test.csv`, one row per monthly snapshot. The snapshot of a row is its position within that block (train row `i` → `i % 4`, test row `j` → `4 + j % 3`). We confirmed this in the training data: every train snapshot has exactly 10,000 rows and exactly 1,500 positives (15.0%); no other grouping of rows gives exact counts.
 - **Load:** everything stays in memory; the only output is the submission CSV.
 

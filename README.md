@@ -28,7 +28,7 @@ uv run python src/train.py <run_name> [--seed 42] [--folds 5]   # prints OOF log
 | Germain | Stages 6–7 ([ADR-0007](docs/adr/0007-ensembling-and-finals.md)), done by Joseph ✅ |
 
 ## Reproducing our final submissions (Zindi code review)
-Put `Train.csv` and `Test.csv` in `data/`, then run `./reproduce.sh` (seconds, any machine). It runs `uv sync --frozen` (Python 3.12, locked packages) and writes the two finals, byte-identical to what we submitted:
+Put `Train.csv` and `Test.csv` in `data/`, then run `./reproduce.sh` (seconds, any machine). It runs `uv sync --frozen` (Python 3.12, locked packages) and writes the two finals (each prediction within 1e-15 of what we submitted):
 
 | File | Zindi submission | Public LB | Train OOF |
 |---|---|---|---|
