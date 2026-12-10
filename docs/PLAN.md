@@ -62,7 +62,21 @@ Do this before anyone tunes anything. The rest of the team relies on its CV sche
 - [x] Recipe chosen on seeds 43/44, judged on held-out seeds 45/46 (0.73670)
 - [x] Finals: (A) `m61_blend6_5seed` LB 0.74047, (B) `m60_blend6` LB 0.74073
 - [x] `./reproduce.sh` rebuilds both finals; full run matched byte-for-byte (about 2 h)
-- [ ] Tick m61 (`hGAgX3DF`) and m60 (`ZPhgfRij`) as finals on Zindi (Joseph)
+- [x] Superseded by Stages 9–10
+
+## Stage 9: Zero-aware features, EBM distillation & 10-seed blend (Joseph ✅, ADR-0008)
+- [x] `g_dgp` zero-aware contrasts, EBM teachers (`w_ebm_seg`, `v_sel30`) and EBM-taught PLR nets (`u_seg`, `u_plr64`)
+- [x] `m64_blend9_5seed` (OOF 0.73854, LB 0.741806) and `m65_blend9_10seed` (OOF 0.73859, LB 0.741801)
+- [x] Residual scans, 154k pair scan (selection leak caught via nesting), TabPFN/TabICL/TabM/TabR/RealMLP checks: no further ML signal
+
+## Stage 10: Structural 7-factor probit (Joseph ✅, ADR-0009)
+- [x] `src/structural.py`: own-fit 7-factor probit (`m66` OOF 0.74008, LB 0.744346; `m67` fixed integer weights OOF 0.74024)
+- [x] Final selections: (A) `m69_probit7_snap15` (`BBT42gzf`, OOF 0.74048, Public 0.744516108, **Private 0.735737736, rank #6**) and (B) `m68_probit7_test15` (`YeQaFr6P`, OOF 0.74034, Public 0.744426360, no row order)
+
+## Stage 11: First-principles ablation & Zindi code review (Joseph ✅)
+- [x] `src/ablate.py`: ~370 single-step variants around `m69`; none beat `m69` across all 4 train snapshots with customer-bootstrap CI > 0
+- [x] Standalone `code_review/` package (`solution.py`, `requirements.txt`, `README.md`), verified within `1e-15` of submitted file
+- [x] Competition closed 2026-11-29: **Team JIGL finished #6 on the private leaderboard** ([leaderboard](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard), pending final review until 2026-12-20)
 
 ## Team & ownership
 Joseph reviews every stage before it merges. Rule: nothing merges into `main` without a row in the DECISIONS.md experiment table that he can rerun.
