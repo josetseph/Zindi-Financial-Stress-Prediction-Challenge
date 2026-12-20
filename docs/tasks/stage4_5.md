@@ -1,9 +1,9 @@
-# Stages 4–5 brief: Models & calibration (owner: Liza)
+# Stages 4–5 brief: Models & calibration
 
-> **Completed 2026-11-03 by Joseph** (Liza unavailable). Results: [ADR-0005](../adr/0005-model-choice.md) and [ADR-0006](../adr/0006-calibration.md).
+> **Completed 2026-11-03.** Results: [ADR-0005](../adr/0005-model-choice.md) and [ADR-0006](../adr/0006-calibration.md).
 
-**Goal:** find the model(s) and probability calibration that maximise our `score`, and leave behind OOF files that Germain can blend in Stage 6.
-**Branch:** one per experiment, e.g. `liza/catboost`, `liza/calibration`. Open a PR to `main`; Joseph reviews before merge.
+**Goal:** find the model(s) and probability calibration that maximise our `score`, and leave behind OOF files that can be blended in Stage 6.
+**Branch:** one per experiment, e.g. `stage4/catboost`, `stage5/calibration`. Open a PR to `main` for review before merge.
 **Score:** `score = 0.6 + 0.4·AUC − 1.0084·LogLoss`, where higher is better. Logloss counts ~2.5× more than AUC per unit, so **well-calibrated probabilities matter most**.
 
 ## 0. Setup (≈15 min)
@@ -15,7 +15,7 @@
    uv sync                                   # Python 3.12 + lightgbm, xgboost, catboost, optuna, sklearn
    uv run python src/train.py feat_v1        # expect: logloss≈0.2351 auc≈0.9175 score≈0.72995
    ```
-3. Your machine may differ from Joseph's 0.72995 in the 5th decimal (ADR-0001). **Compare against your own `feat_v1` number.** Features are now v1 ([ADR-0004](../adr/0004-feature-set-v1.md)), and `feat_v1` (LightGBM) is your parent run.
+3. Your machine may differ from the reference 0.72995 in the 5th decimal (ADR-0001). **Compare against your own `feat_v1` number.** Features are now v1 ([ADR-0004](../adr/0004-feature-set-v1.md)), and `feat_v1` (LightGBM) is your parent run.
 4. Read first:
    - [ADR-0002](../adr/0002-validation-and-modelling-rules.md): CV and acceptance rules
    - [ADR-0003](../adr/0003-metric-probe-constant-submissions.md): the metric
@@ -27,7 +27,7 @@
 - **No class weights, `scale_pos_weight`, SMOTE or other resampling.** They distort probabilities and wreck logloss.
 - **No AutoML** (competition rule). Optuna for hyperparameter search is fine.
 - **Set every seed.** Results must be exactly reproducible for Zindi's code review.
-- **Log every run** in the `docs/DECISIONS.md` experiment table, failures included, with the git commit. Features will keep changing (Joseph, Stage 3), so a model comparison only holds on the same feature commit.
+- **Log every run** in the `docs/DECISIONS.md` experiment table, failures included, with the git commit. Features will keep changing (Stage 3), so a model comparison only holds on the same feature commit.
 - **Submissions:** the team shares 10/day. Use at most **3/day**, only for runs that improve CV, and log the public LB in the table.
 
 ## How to add a model
@@ -69,13 +69,13 @@ Logloss is 60% of the score, so a good ranker with miscalibrated probabilities l
 | 5.2 | Platt scaling (logistic on logit(p)) | Fit on OOF, applied to the test predictions |
 | 5.3 | Temperature / beta calibration (logistic on `logit(p)` with or without an intercept, or on `log p, log(1−p)`) | 1–3 parameters, hard to overfit |
 | 5.4 | Isotonic regression | Flexible but can overfit. Compare honestly (below) |
-| 5.5 | Calibrate per model **before** blending vs once **after** blending | Coordinate with Germain |
+| 5.5 | Calibrate per model **before** blending vs once **after** blending | Coordinate with Stage 6 |
 
 **Evaluate calibration honestly:** fitting a calibrator on the full OOF and scoring that same OOF is optimistic. Use `cross_val_predict(calibrator, oof_logit, y, cv=StratifiedKFold(5, shuffle=True, random_state=0))` to get calibrated OOFs, score those, then fit on the full OOF and apply to the test predictions. Clip the final probabilities to `[1e-6, 1-1e-6]` for numerical safety only. **Never round or threshold** (competition rule).
 
 **Deliverable:** `src/calibrate.py <run>`, which reads `submissions/<run>_oof.npy` and `<run>.csv` and writes `submissions/<run>_cal.csv` + `_cal_oof.npy`. Also an ADR, "Calibration method".
 
-## Hand-off to Germain (Stage 6)
+## Hand-off to Stage 6
 For every model you consider final:
 - `submissions/<run>_oof.npy` and `submissions/<run>.csv` (raw, plus `_cal` versions if calibrated)
 - An experiment-table row with run name, commit, seed(s) and score
@@ -85,5 +85,5 @@ For every model you consider final:
 - [x] XGBoost, CatBoost, linear and NN results logged against feat_v1
 - [x] Best GBM tuned and confirmed on 3 seeds
 - [x] Calibration method chosen with an honest (nested) OOF score and an ADR
-- [x] Hand-off files and notes ready for Germain
+- [x] Hand-off files and notes ready for Stage 6
 - [x] Every run logged in DECISIONS.md, every submission's LB recorded

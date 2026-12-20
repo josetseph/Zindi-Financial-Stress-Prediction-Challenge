@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-03
-- **Author:** josetseph (Stages 4–5 taken over from Liza)
+- **Author:** josetseph
 
 ## Context
 Parent run: `feat_v1` (LightGBM, 167 features). Seed 42 score 0.72995, 3-seed mean 0.73017, LB 0.73543. All runs use 5-fold seed 42 via `src/cv.py` unless noted. Score = LB formula.
@@ -34,6 +34,6 @@ Parent run: `feat_v1` (LightGBM, 167 features). Seed 42 score 0.72995, 3-seed me
 - Shallow trees (LGBM 5 leaves, CatBoost depth 4) beat deep ones. The label looks like a function of a few interacting window quantities (see ADR-0004).
 
 ## Consequences
-- **Stage 6 (Germain) has a small ceiling:** the GBMs are 0.99 correlated, and stacking gives at most +0.0001. More diversity would have to come from different *features* for the second model, e.g. the rejected groups `avg, share, act, win2` (ADR-0004), not different algorithms.
+- **Stage 6 has a small ceiling:** the GBMs are 0.99 correlated, and stacking gives at most +0.0001. More diversity would have to come from different *features* for the second model, e.g. the rejected groups `avg, share, act, win2` (ADR-0004), not different algorithms.
 - `train.py` now holds the tuned params. **`feat_v1` was produced by the old params** (num_leaves 31). To reproduce it, check out commit `11ded81`.
 - Expected LB for m48_cat_bag5 is about 0.7335 + 0.0055 (stable CV→LB gap) ≈ **0.739**.
