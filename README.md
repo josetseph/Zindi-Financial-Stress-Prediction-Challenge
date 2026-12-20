@@ -77,3 +77,6 @@ No test labels, no external data, no AutoML; outputs are raw probabilities (no t
 - `src/eda.py`, `src/stage1_checks.py`, `src/make_constants.py`: EDA, validation checks, metric probes
 - `docs/`: [`PLAN.md`](docs/PLAN.md), [`DECISIONS.md`](docs/DECISIONS.md), [`KNOWLEDGE.md`](docs/KNOWLEDGE.md), [`RULES.md`](docs/RULES.md), [`explore_results.csv`](docs/explore_results.csv), and Architecture Decision Records in [`docs/adr/`](docs/adr/README.md)
 - `reports/` & `research_notes/`: literature and structural-edge research memos written during Stages 9–10
+
+## Licence
+Our code and docs are under the [MIT licence](LICENSE). It does not cover the competition data (not included here) or Zindi's `notebooks/StarterNotebook.ipynb`, which stay under their own terms.
