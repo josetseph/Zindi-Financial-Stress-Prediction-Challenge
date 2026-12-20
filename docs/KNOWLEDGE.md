@@ -13,10 +13,10 @@ Facts we've confirmed about the competition, data and metric. Add a date and sou
 - **LB split:** the overview says public 30%, the rules say 20%. Either way the public LB is small (~6–9k rows), so trust CV over LB.
 - **Rules:** open-source only, **no AutoML**, only the provided data, pretrained models OK if they're open, fixed seeds required. The top 10 must submit reproducible code within 48h. Data leaks or exploits can lead to disqualification.
 - **Team:** max 4. No new members in the final 5 days. Don't share code outside the team.
-- **Our Zindi team: JIGL** (leader `josetseph`; members `lnaikins`, `germainemil`, `lisrice98`). Formed 2026-10-20. Final result (2026-11-29): **#6 on the private leaderboard** (`0.735737736`, LL `0.230235301`, AUC `0.919769472`; 18 total submissions; pending final review until 2026-12-20). [Leaderboard](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard).
+- **Our Zindi team: JIGL** (leader `josetseph`; members `lnaikins`, `germainemil`, `lisrice98`). Formed 2026-10-20. Final result: **#4 of 204 on the private leaderboard** (`0.735737736`, LL `0.230235301`, AUC `0.919769472`; 18 total submissions; provisionally #6 at close on 2026-11-29). [Leaderboard](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard).
 
 ## Validation (ADR-0002)
-- 5-fold stratified, seed 42, via `src/cv.py`. Compare runs on `score`. Final best: **m69_probit7_snap15 = 0.74048 OOF / 0.744516 public / 0.735738 private (#6)** (best ML blend: `m65_blend9_10seed` = 0.73859 OOF / 0.741801 public; Stage 4 best single GBM: `m48_cat_bag5` = 0.73348; baseline `0.71399`).
+- 5-fold stratified, seed 42, via `src/cv.py`. Compare runs on `score`. Final best: **m69_probit7_snap15 = 0.74048 OOF / 0.744516 public / 0.735738 private (#4)** (best ML blend: `m65_blend9_10seed` = 0.73859 OOF / 0.741801 public; Stage 4 best single GBM: `m48_cat_bag5` = 0.73348; baseline `0.71399`).
 
 ## Data (verified 2026-10-20)
 - `Train.csv` 40,000 × 184, `Test.csv` 30,000 × 183. Target `liquidity_stress_next_30d`.

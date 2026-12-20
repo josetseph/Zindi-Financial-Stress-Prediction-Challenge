@@ -1,6 +1,6 @@
 # Team JIGL: Financial Stress Prediction Challenge (October Edition)
 
-Solution for submission **BBT42gzf** (`m69_probe_fullsept.csv`, submitted 22 November 2026), [private leaderboard #6](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard) (18 total submissions; pending Zindi's final solution review until 20 December 2026). Competition page: [zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09).
+Solution for submission **BBT42gzf** (`m69_probe_fullsept.csv`, submitted 22 November 2026), [private leaderboard #4](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard) (final, 4th of 204; 18 total submissions). Competition page: [zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09).
 
 ## Quick start
 ```bash
@@ -81,7 +81,7 @@ All processing is in `solution.py`; nothing was prepared by hand or in another p
 |---|---|
 | Train 5-fold OOF | 0.74048 (log loss 0.22670, AUC 0.92270) |
 | Public leaderboard | 0.744516108 (log loss 0.223710771, AUC 0.925267005) |
-| Private leaderboard | **0.735737736** (log loss 0.230235301, AUC 0.919769472), rank #6 |
+| Private leaderboard | **0.735737736** (log loss 0.230235301, AUC 0.919769472), rank #4 |
 
 For comparison, our best machine-learning blend (CatBoost, FT-Transformer, neural nets and EBMs, averaged over 10 CV seeds) scored 0.73859 OOF and 0.741801 public.
 

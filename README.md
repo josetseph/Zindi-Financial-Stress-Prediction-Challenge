@@ -1,9 +1,9 @@
 # Zindi: Financial Stress Prediction Challenge (October Edition)
 
-**Team JIGL** (Alice, Germain, Joseph, Liza) — **#6 on the private leaderboard** (`0.735737736`, 18 submissions; pending Zindi's final solution review until 20 December 2026).
+**Team JIGL** (Alice, Germain, Joseph, Liza) — **4th of 204** (private score `0.735737736`, 18 submissions).
 
 - **Competition:** [Financial Stress Prediction Challenge (October Edition)](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09)
-- **Final Leaderboard:** [Zindi Private Leaderboard (Team JIGL, #6)](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard)
+- **Final Leaderboard:** [Zindi Private Leaderboard (Team JIGL, #4)](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard)
 - **Task:** Predict `liquidity_stress_next_30d` (mobile-money liquidity stress in the next 30 days) from a customer profile and 6 months of monthly transaction aggregates.
 - **Metric:** `0.6 + 0.4·AUC − 1.0084·LogLoss` (60% Log Loss + 40% ROC-AUC, higher is better; [ADR-0003](docs/adr/0003-metric-probe-constant-submissions.md)).
 
@@ -11,12 +11,12 @@
 
 | Submission | Model | Train 5-fold OOF | Public LB | Private LB |
 |---|---|---:|---:|---:|
-| `m69_probit7_snap15.csv` (`BBT42gzf`, **Final A**) | 7-factor structural probit (per-snapshot z & 15% intercept) | **0.74048** (LL 0.22670 / AUC 0.92270) | **0.744516108** (LL 0.223711 / AUC 0.925267) | **0.735737736** (LL 0.230235 / AUC 0.919769), **#6** |
+| `m69_probit7_snap15.csv` (`BBT42gzf`, **Final A**) | 7-factor structural probit (per-snapshot z & 15% intercept) | **0.74048** (LL 0.22670 / AUC 0.92270) | **0.744516108** (LL 0.223711 / AUC 0.925267) | **0.735737736** (LL 0.230235 / AUC 0.919769), **#4** |
 | `m68_probit7_test15.csv` (`YeQaFr6P`, **Final B**) | 7-factor structural probit (no row order, single 15% intercept) | 0.74034 | 0.744426360 | — |
 | `m65_blend9_10seed.csv` (best ML blend) | 9-model ensemble (CatBoost, FT-Transformer, EBM, EBM-taught nets) × 10 seeds | 0.73859 (LL 0.22819 / AUC 0.92173) | 0.741800744 | — |
 | `baseline_lgb.csv` (Stage 0 baseline) | LightGBM on trend/flow features | 0.71399 (LL 0.24738 / AUC 0.90863) | 0.720330529 | — |
 
-The top six teams on the private leaderboard finished within `0.000064` of each other (`#1: 0.735801991` vs `#6: 0.735737736`), and our final model beat our best 9-model, 10-seed ML ensemble by `+0.00189` OOF and `+0.00272` public LB while running in ~2 seconds on CPU with no training loop.
+The top five teams on the final leaderboard are within `0.000018` of each other (`#1: 0.735753488`, us at `#4: 0.735737736`, `#5: 0.735735662`). Our final model beat our best 9-model, 10-seed ML ensemble by `+0.00189` OOF and `+0.00272` public LB while running in ~2 seconds on CPU with no training loop.
 
 ## Getting the data
 The competition data isn't committed to git (~60 MB). To reproduce any result:

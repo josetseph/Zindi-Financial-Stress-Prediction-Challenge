@@ -1,6 +1,6 @@
 # ADR-0009: Structural 7-factor probit (Stage 10)
 
-- **Status:** Accepted. Final Private LB **0.735737736** (rank #6, LL 0.230235301, AUC 0.919769472); Public LB 0.744516108; finals `m69` + `m68`
+- **Status:** Accepted. Final Private LB **0.735737736** (rank #4, LL 0.230235301, AUC 0.919769472); Public LB 0.744516108; finals `m69` + `m68`
 - **Date:** 2026-11-12
 - **Owner:** Joseph
 
@@ -30,4 +30,4 @@ Other teams passed 0.7445 on public. The team decided to treat the September wri
 Finals: m69 + m68, so one final does not depend on row order. Teams above us are within what picking the best of 16-88 public submissions gives by luck (simulated +0.0004), which loses on private, so we stop submitting variants. Evidence: reports/Financial stress structural edge search.md.
 
 ## Update 2026-11-29: final private leaderboard
-Competition closed with `m69_probit7_snap15` (`BBT42gzf`) placing **#6 on the private leaderboard** at **0.735737736** (log loss 0.230235301, ROC-AUC 0.919769472; 18 total submissions; within `0.000064` of #1's `0.735801991`). See the [final leaderboard](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard) (pending Zindi's final solution review until 2026-12-20).
+Competition closed with `m69_probit7_snap15` (`BBT42gzf`) placing **#4 of 204 on the final private leaderboard** at **0.735737736** (log loss 0.230235301, ROC-AUC 0.919769472; 18 total submissions; within `0.000016` of #1's `0.735753488`). See the [final leaderboard](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard).

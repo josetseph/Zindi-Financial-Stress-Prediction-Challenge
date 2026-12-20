@@ -71,12 +71,12 @@ Do this before anyone tunes anything. The rest of the team relies on its CV sche
 
 ## Stage 10: Structural 7-factor probit (Joseph ✅, ADR-0009)
 - [x] `src/structural.py`: own-fit 7-factor probit (`m66` OOF 0.74008, LB 0.744346; `m67` fixed integer weights OOF 0.74024)
-- [x] Final selections: (A) `m69_probit7_snap15` (`BBT42gzf`, OOF 0.74048, Public 0.744516108, **Private 0.735737736, rank #6**) and (B) `m68_probit7_test15` (`YeQaFr6P`, OOF 0.74034, Public 0.744426360, no row order)
+- [x] Final selections: (A) `m69_probit7_snap15` (`BBT42gzf`, OOF 0.74048, Public 0.744516108, **Private 0.735737736, rank #4**) and (B) `m68_probit7_test15` (`YeQaFr6P`, OOF 0.74034, Public 0.744426360, no row order)
 
 ## Stage 11: First-principles ablation & Zindi code review (Joseph ✅)
 - [x] `src/ablate.py`: ~370 single-step variants around `m69`; none beat `m69` across all 4 train snapshots with customer-bootstrap CI > 0
 - [x] Standalone `code_review/` package (`solution.py`, `requirements.txt`, `README.md`), verified within `1e-15` of submitted file
-- [x] Competition closed 2026-11-29: **Team JIGL finished #6 on the private leaderboard** ([leaderboard](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard), pending final review until 2026-12-20)
+- [x] Competition closed 2026-11-29: **Team JIGL finished #4 of 204 on the private leaderboard** ([leaderboard](https://zindi.world/competitions/financial-stress-prediction-challenge-2026-10-09/leaderboard); provisionally #6 at close)
 
 ## Team & ownership
 Joseph reviews every stage before it merges. Rule: nothing merges into `main` without a row in the DECISIONS.md experiment table that he can rerun.
