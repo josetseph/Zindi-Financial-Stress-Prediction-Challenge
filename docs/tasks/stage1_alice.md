@@ -2,7 +2,7 @@
 
 **Goal:** make sure our local CV score predicts the leaderboard score, so every later experiment can trust it.
 **Branch:** `stage1-validation`. Open a PR to `main` when done.
-**Blocks:** Joseph, Germain and Liza can explore in Stages 2–3, but nobody should tune or compare models seriously until 1.3–1.5 are settled.
+**Blocks:** exploring in Stages 2–3 is fine, but nobody should tune or compare models seriously until 1.3–1.5 are settled.
 
 ## 0. Setup
 Get the data first (see "Getting the data" in the README), then:

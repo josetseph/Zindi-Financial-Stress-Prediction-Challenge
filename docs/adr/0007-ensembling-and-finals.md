@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-04
-- **Owner:** Joseph (Germain's stages, done by Joseph)
+- **Owner:** Joseph
 
 ## Context
 `m48_cat_bag5` (CV 0.73348) scored **0.73717** on the public LB. Its CV→LB gap was +0.0037, against +0.0055–0.0063 before. The top 4 public scores are 0.7425–0.7429. The goal was to close that gap.

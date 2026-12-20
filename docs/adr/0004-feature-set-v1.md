@@ -50,6 +50,6 @@ Stage 2 EDA (`src/eda.py`) found:
 - The **3-vs-3-month split** is the right one: other splits add nothing, which suggests the label was generated from m1–3 vs m4–6 comparisons.
 
 ## Consequences
-- **Liza's new parent run is `feat_v1`, not `baseline_lgb`.** All model comparisons start from 0.72995 (seed 42).
+- **The new parent run for models is `feat_v1`, not `baseline_lgb`.** All model comparisons start from 0.72995 (seed 42).
 - Features have plateaued at about 0.730 with this LGBM. More gains are more likely from models, calibration and blending (Stages 4–6), and from feature selection.
-- Rejected groups may still help **diverse** models (linear/NN) or blends. Germain/Liza can retry them there.
+- Rejected groups may still help **diverse** models (linear/NN) or blends. They can be retried there.
